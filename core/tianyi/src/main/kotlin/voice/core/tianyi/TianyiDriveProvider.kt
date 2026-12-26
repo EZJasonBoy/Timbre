@@ -15,7 +15,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.Cookie
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -31,6 +30,7 @@ import voice.core.cloudDrive.CloudDriveProvider
 import voice.core.cloudDrive.CloudDriveRequestException
 import voice.core.cloudDrive.CloudDriveStream
 import voice.core.cloudDrive.CloudDriveWebAuth
+import voice.core.cloudDrive.parseCloudDriveSetCookie
 import voice.core.logging.api.Logger
 import java.io.IOException
 import java.security.MessageDigest
@@ -520,7 +520,9 @@ public class TianyiDriveProvider internal constructor(
         e: IOException,
       ) {
         Logger.w("Tianyi request failed host=${request.url.host} type=${e.javaClass.simpleName}")
-        continuation.resumeWithException(CloudDriveRequestException("Tianyi request failed", true))
+        if (continuation.isActive) {
+          continuation.resumeWithException(CloudDriveRequestException("Tianyi request failed", true))
+        }
       }
 
       override fun onResponse(
@@ -529,16 +531,18 @@ public class TianyiDriveProvider internal constructor(
       ) {
         try {
           val result = response.use(handle)
-          continuation.resume(result)
-        } catch (error: IOException) {
-          continuation.resumeWithException(
-            if (error is CloudDriveAuthenticationException || error is CloudDriveRequestException) {
-              error
-            } else {
-              Logger.w("Tianyi response read failed type=${error.javaClass.simpleName}")
-              CloudDriveRequestException("Tianyi request or response failed", true)
-            },
-          )
+          if (continuation.isActive) continuation.resume(result)
+        } catch (error: Exception) {
+          if (continuation.isActive) {
+            continuation.resumeWithException(
+              if (error is CloudDriveAuthenticationException || error is CloudDriveRequestException) {
+                error
+              } else {
+                Logger.w("Tianyi response read failed type=${error.javaClass.simpleName}")
+                CloudDriveRequestException("Tianyi request or response failed", true)
+              },
+            )
+          }
         }
       }
     })
@@ -563,9 +567,10 @@ public class TianyiDriveProvider internal constructor(
     fun authCacheKey(): String = values["COOKIE_LOGIN_USER"] ?: cookie()
 
     fun merge(response: Response) {
+      val now = System.currentTimeMillis()
       for (header in response.headers.values("Set-Cookie")) {
-        val parsed = Cookie.parse(response.request.url, header) ?: continue
-        if (parsed.expiresAt <= System.currentTimeMillis()) {
+        val parsed = parseCloudDriveSetCookie(response.request.url.host, header, now) ?: continue
+        if (parsed.expiresAtMillis <= now) {
           if (values.remove(parsed.name) != null) changed = true
         } else if (values.put(parsed.name, parsed.value) != parsed.value) {
           changed = true

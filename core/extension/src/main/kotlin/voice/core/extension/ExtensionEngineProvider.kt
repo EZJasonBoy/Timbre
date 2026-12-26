@@ -54,13 +54,7 @@ public class ExtensionEngineProvider(
     mutex.withLock {
       val stale = engines.filterKeys { it !in live }
       if (stale.isNotEmpty()) {
-        stale.values.forEach { cached ->
-          try {
-            cached.engine.close()
-          } catch (_: Exception) {
-            // the engine is already unusable; closing is best effort
-          }
-        }
+        stale.values.forEach { retireLocked(it) }
         engines.keys.removeAll(stale.keys)
       }
     }
@@ -69,34 +63,36 @@ public class ExtensionEngineProvider(
     val meta = pkg.manifest.sources.firstOrNull { it.id == sourceId }
     val stamp = if (meta == null) 0L else scriptStamp(dir, meta)
 
-    val cached = mutex.withLock { engines[sourceId] }
-    val entry = if (
-      cached != null &&
-      cached.installedAtMillis == pkg.installedAtMillis &&
-      cached.scriptStamp == stamp
-    ) {
-      cached
-    } else {
-      mutex.withLock {
-        val current = engines[sourceId]
-        if (
-          current != null &&
-          current.installedAtMillis == pkg.installedAtMillis &&
-          current.scriptStamp == stamp
-        ) {
-          current
-        } else {
-          current?.engine?.close()
-          val created = create(sourceId, pkg)
-          CachedEngine(created, pkg.installedAtMillis, stamp).also { engines[sourceId] = it }
-        }
+    val entry = mutex.withLock {
+      val current = engines[sourceId]
+      val chosen = if (
+        current != null &&
+        current.installedAtMillis == pkg.installedAtMillis &&
+        current.scriptStamp == stamp
+      ) {
+        current
+      } else {
+        if (current != null) retireLocked(current)
+        val created = create(sourceId, pkg)
+        CachedEngine(created, pkg.installedAtMillis, stamp).also { engines[sourceId] = it }
       }
+      chosen.activeCalls += 1
+      chosen
     }
     // A QuickJs runtime is single-threaded and not safe for overlapping
     // evaluations. Cancelling a LaunchedEffect does not interrupt the blocking
     // JNI call, so rapid slot switches used to pile up concurrent evaluates on
     // one runtime (=> "result promise is still pending"). Serialize per source.
-    return entry.callMutex.withLock { block(entry.engine) }
+    return try {
+      entry.callMutex.withLock { block(entry.engine) }
+    } finally {
+      mutex.withLock {
+        entry.activeCalls -= 1
+        if (entry.retired && entry.activeCalls == 0) {
+          closeQuietly(entry.engine)
+        }
+      }
+    }
   }
 
   private suspend fun create(
@@ -189,6 +185,21 @@ public class ExtensionEngineProvider(
     }
   }
 
+  private fun retireLocked(cached: CachedEngine) {
+    cached.retired = true
+    if (cached.activeCalls == 0) {
+      closeQuietly(cached.engine)
+    }
+  }
+
+  private fun closeQuietly(engine: JsSourceEngine) {
+    try {
+      engine.close()
+    } catch (_: Exception) {
+      // the engine is already unusable; closing is best effort
+    }
+  }
+
   private data class CachedEngine(
     val engine: JsSourceEngine,
     val installedAtMillis: Long,
@@ -201,6 +212,8 @@ public class ExtensionEngineProvider(
      */
     val scriptStamp: Long,
     val callMutex: Mutex = Mutex(),
+    var activeCalls: Int = 0,
+    var retired: Boolean = false,
   )
 
   public companion object {

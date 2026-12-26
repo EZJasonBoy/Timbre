@@ -220,6 +220,28 @@ class QuarkDriveProviderTest {
   }
 
   @Test
+  fun domainScopedSetCookieDoesNotThrowAndRespectsHostBoundary() = runBlocking<Unit> {
+    enqueue(page(emptyList(), 0), "sid=foreign; Domain=.quark.cn; Path=/")
+    assertNull(provider.list("sid=local", "0").refreshedCookie)
+    enqueue(page(emptyList(), 0), "sid=bad; Domain=cn; Path=/")
+    assertNull(provider.list("sid=local", "0").refreshedCookie)
+  }
+
+  @Test
+  fun nonIoExceptionInResponseHandlerSurfacesAsRequestException() = runBlocking<Unit> {
+    val throwingClient = OkHttpClient.Builder()
+      .addInterceptor { throw IllegalStateException("boom") }
+      .build()
+    try {
+      val failingProvider = QuarkDriveProvider(throwingClient, server.url("/1/clouddrive/"), server.url("/account/info"))
+      assertFailsWith<CloudDriveRequestException> { failingProvider.list("sid=local", "0") }
+    } finally {
+      throwingClient.connectionPool.evictAll()
+      throwingClient.dispatcher.executorService.shutdown()
+    }
+  }
+
+  @Test
   fun cancellationCancelsTheUnderlyingCall() = runBlocking<Unit> {
     // No response is queued: the request remains in flight until cancelled.
     val task = async(Dispatchers.Default) { provider.list("sid=x", "0") }

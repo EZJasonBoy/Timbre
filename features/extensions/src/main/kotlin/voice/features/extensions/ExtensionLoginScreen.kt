@@ -2,6 +2,7 @@ package voice.features.extensions
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -175,8 +176,9 @@ fun ExtensionLoginScreen(
     ) {
       TextButton(onClick = viewModel::back) { Text(stringResource(StringsR.string.common_action_back)) }
       Text(
-        text = state.url.orEmpty().substringAfter("://").substringBefore('/'),
+        text = loginPageHost(state.url),
         style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
@@ -208,6 +210,17 @@ fun ExtensionLoginScreen(
       }
     }
   }
+}
+
+private fun loginPageHost(url: String?): String {
+  val raw = url.orEmpty()
+  if (raw.isBlank()) return ""
+  return runCatching { Uri.parse(raw).host }.getOrNull()?.takeIf { it.isNotBlank() }
+    ?: raw.substringAfter("://")
+      .substringBefore('/')
+      .substringBefore('?')
+      .substringBefore('#')
+      .substringAfterLast('@')
 }
 
 private const val DESKTOP_USER_AGENT: String =

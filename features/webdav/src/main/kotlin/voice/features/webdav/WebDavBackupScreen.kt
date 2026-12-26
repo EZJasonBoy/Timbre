@@ -692,7 +692,7 @@ internal fun webDavBackupMessage(state: WebDavBackupUiState): String? = when (st
     when (state.httpStatus) {
       // A few WebDAV fronts serve the server root read-only while every real
       // folder below it accepts writes; a raw "Http 405" would not say that.
-      403, 405 -> stringResource(StringsR.string.webdav_backup_folder_not_writable)
+      405 -> stringResource(StringsR.string.webdav_backup_folder_not_writable)
       else -> state.cause?.let { failureCauseMessage(it) }
         ?: state.reason?.takeIf { it.isNotBlank() }
         ?: stringResource(StringsR.string.common_error_generic_message)

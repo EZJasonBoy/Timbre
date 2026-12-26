@@ -58,8 +58,21 @@ class WebDavBackupMessageTest {
   @Config(qualifiers = "zh-rCN")
   fun `access denied failure uses the localized forbidden message`() {
     assertMessage(
-      WebDavBackupUiState.Failed(reason = "Access denied by the WebDAV server", cause = WebDavFailureCause.AccessDenied),
+      WebDavBackupUiState.Failed(
+        reason = "Access denied by the WebDAV server",
+        httpStatus = 403,
+        cause = WebDavFailureCause.AccessDenied,
+      ),
       "失败：服务器拒绝访问：请检查账号密码、目录权限、网盘流量或请求频率限制",
+    )
+  }
+
+  @Test
+  @Config(qualifiers = "zh-rCN")
+  fun `method not allowed failure explains that the folder is not writable`() {
+    assertMessage(
+      WebDavBackupUiState.Failed(reason = "HTTP 405", httpStatus = 405),
+      "失败：服务器拒绝写入：请检查目录写权限、网盘流量或请求频率限制；若选的是服务器根目录，请改选子目录。",
     )
   }
 

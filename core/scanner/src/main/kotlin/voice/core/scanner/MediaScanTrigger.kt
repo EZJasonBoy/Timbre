@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -58,7 +59,8 @@ internal constructor(
   public val bookScanErrors: StateFlow<Map<BookId, BookScanError>>
     get() = scanProgressReporter.bookErrors
 
-  private val scope = CoroutineScope(Dispatchers.IO)
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  @Volatile
   private var scanningJob: Job? = null
 
   /**

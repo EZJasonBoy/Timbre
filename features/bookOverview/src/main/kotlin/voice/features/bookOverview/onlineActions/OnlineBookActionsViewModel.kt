@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import voice.core.common.DispatcherProvider
@@ -53,6 +54,7 @@ class OnlineBookActionsViewModel(
   private val scope = MainScope(dispatcherProvider)
 
   private val _refreshState = mutableStateOf<OnlineRefreshUiState?>(null)
+  private var refreshJob: Job? = null
   internal val refreshState: State<OnlineRefreshUiState?> get() = _refreshState
 
   private val _cacheDialog = mutableStateOf<OnlineCacheDialogState?>(null)
@@ -102,8 +104,9 @@ class OnlineBookActionsViewModel(
     bookId: BookId,
     mode: OnlineChapterRefreshMode,
   ) {
+    refreshJob?.cancel()
     _refreshState.value = OnlineRefreshUiState.Refreshing(bookId)
-    scope.launch {
+    refreshJob = scope.launch {
       val result = catalog.refreshChapters(bookId, mode)
       // the dialog may have been dismissed while the source answered: only
       // report when it is still waiting for this book

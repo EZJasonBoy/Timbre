@@ -310,8 +310,8 @@ class WidgetUpdater(
    * launcher-side background plate can flatten it.
    */
   private fun gradientBackdrop(): Bitmap {
-    val width = 1_200
-    val height = 400
+    val width = 240
+    val height = 80
     val colors = intArrayOf(
       Color.argb(BACKDROP_ALPHA, 0x29, 0xA8, 0xDC),
       Color.argb(BACKDROP_ALPHA, 0x53, 0x98, 0xE4),

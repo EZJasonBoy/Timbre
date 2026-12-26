@@ -108,7 +108,9 @@ private fun ExtensionsView(
     }
   }
   LaunchedEffect(viewState.message) {
-    viewState.message?.let { snackbarHostState.showSnackbar(it) }
+    val message = viewState.message ?: return@LaunchedEffect
+    snackbarHostState.showSnackbar(message)
+    listener.dismissMessage()
   }
   val listState = rememberLazyListState()
   val drag = remember { VerticalDragReorderState() }
@@ -120,8 +122,10 @@ private fun ExtensionsView(
   // Keyed by the set of ids, not the whole list: committing a drag changes the
   // order in DataStore, and re-syncing on that change would snap the list back
   // to the old order for a frame.
-  val packageIds = viewState.packages.map { it.manifestId }
-  LaunchedEffect(packageIds) {
+  val packageSourceKeys = viewState.packages.map { pkg ->
+    pkg.manifestId to pkg.sources.map { it.sourceId }.toSet()
+  }
+  LaunchedEffect(packageSourceKeys) {
     packageOrder = viewState.packages.map { it.manifestId }
     sourceOrders = viewState.packages.associate { pkg ->
       pkg.manifestId to pkg.sources.map { it.sourceId }

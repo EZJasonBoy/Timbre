@@ -80,23 +80,23 @@ internal class OnlineChapterDownloader(
     val tmp = destination ?: fileCache.tmpFileFor(ref)
     try {
       val requestUrl = OnlineStreamUrlPolicy.applyCertFallback(stream.url)
-      open(requestUrl, stream.headers).use { response ->
+      withOpenResponse(requestUrl, stream.headers) { response ->
         if (response.code != 200 && response.code != 206) {
           Logger.w("Online chapter download for $ref answered ${response.code}")
-          return@withContext DownloadOutcome.Failed(
+          return@withOpenResponse DownloadOutcome.Failed(
             OnlineCacheFailureReason.DOWNLOAD,
             "HTTP ${response.code} ${response.message}".trim(),
           )
         }
         if (isErrorContentType(response.body.contentType())) {
           Logger.w("Online chapter download for $ref answered ${response.body.contentType()} instead of audio")
-          return@withContext DownloadOutcome.Failed(
+          return@withOpenResponse DownloadOutcome.Failed(
             OnlineCacheFailureReason.NOT_AUDIO,
             "Content-Type: ${response.body.contentType()}",
           )
         }
         val expected = if (response.code == 206) {
-          response.fullRangeLength() ?: return@withContext DownloadOutcome.Failed(OnlineCacheFailureReason.INCOMPLETE)
+          response.fullRangeLength() ?: return@withOpenResponse DownloadOutcome.Failed(OnlineCacheFailureReason.INCOMPLETE)
         } else {
           response.body.contentLength()
         }
@@ -134,7 +134,7 @@ internal class OnlineChapterDownloader(
         }
         if (rejected) {
           tmp.delete()
-          return@withContext DownloadOutcome.Failed(
+          return@withOpenResponse DownloadOutcome.Failed(
             OnlineCacheFailureReason.NOT_AUDIO,
             rejectedHead.trim().ifEmpty { "Content-Type: ${response.body.contentType()}" },
           )
@@ -142,7 +142,7 @@ internal class OnlineChapterDownloader(
         onProgress(written, expected)
         if (written <= 0L) {
           tmp.delete()
-          return@withContext DownloadOutcome.Failed(
+          return@withOpenResponse DownloadOutcome.Failed(
             OnlineCacheFailureReason.DOWNLOAD,
             "HTTP ${response.code} ${response.message} · 0 bytes".trim(),
           )
@@ -150,7 +150,7 @@ internal class OnlineChapterDownloader(
         if (expected > 0L && written != expected) {
           Logger.w("Online chapter download for $ref stopped at $written of $expected bytes")
           tmp.delete()
-          return@withContext DownloadOutcome.Failed(
+          return@withOpenResponse DownloadOutcome.Failed(
             OnlineCacheFailureReason.INCOMPLETE,
             "$written / $expected bytes",
           )
@@ -159,7 +159,7 @@ internal class OnlineChapterDownloader(
         // now would put a chapter back into a directory that was just emptied
         if (!stillWanted()) {
           tmp.delete()
-          return@withContext DownloadOutcome.Failed(OnlineCacheFailureReason.DOWNLOAD)
+          return@withOpenResponse DownloadOutcome.Failed(OnlineCacheFailureReason.DOWNLOAD)
         }
         coroutineContext.ensureActive()
         if (destination != null || fileCache.completeDownload(ref, stillWanted)) {
@@ -195,38 +195,40 @@ internal class OnlineChapterDownloader(
    * unusable the same way streaming does: after a failed https handshake the
    * address is retried over plain http.
    */
-  private suspend fun open(
+  private suspend fun <T> withOpenResponse(
     url: String,
     headers: Map<String, String>,
-  ): Response {
+    block: suspend (Response) -> T,
+  ): T {
     return try {
-      executeCancellable(requestFor(url, headers))
+      executeCancellable(requestFor(url, headers), block)
     } catch (e: IOException) {
       coroutineContext.ensureActive()
       val httpUrl = OnlineStreamUrlPolicy.downgradeToHttp(url)
       if (httpUrl == null || !isCertificateProblem(e)) throw e
       Logger.w("TLS handshake failed for source host, retrying over http: ${e.message}")
       OnlineStreamUrlPolicy.rememberCertBroken(url)
-      executeCancellable(requestFor(httpUrl, headers))
+      executeCancellable(requestFor(httpUrl, headers), block)
     }
   }
 
   /**
    * Executes one call, aborting it when the caller is cancelled: OkHttp's
    * blocking execute would otherwise hold the job (and a clear right after it)
-   * until the whole chapter downloaded.
+   * until the whole chapter downloaded. Disposes the completion handle when
+   * [block] finishes so large batch downloads do not retain every past call.
    */
   @OptIn(InternalCoroutinesApi::class)
-  private suspend fun executeCancellable(request: Request): Response {
+  private suspend fun <T> executeCancellable(
+    request: Request,
+    block: suspend (Response) -> T,
+  ): T {
     val call = httpClient.newCall(request)
-    // Cancellation must abort the socket before this blocking coroutine can finish.
-    // Keep the handler through response-body reads in the enclosing download job.
     val handle = coroutineContext[Job]!!.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { call.cancel() }
-    try {
-      return call.execute()
-    } catch (e: Throwable) {
+    return try {
+      call.execute().use { response -> block(response) }
+    } finally {
       handle.dispose()
-      throw e
     }
   }
 
