@@ -2,7 +2,6 @@ package voice.features.extensions
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -36,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import voice.core.common.cookieOrigins
 import voice.core.common.mergeCookieHeaders
 import voice.core.common.rootGraphAs
@@ -215,7 +215,7 @@ fun ExtensionLoginScreen(
 private fun loginPageHost(url: String?): String {
   val raw = url.orEmpty()
   if (raw.isBlank()) return ""
-  return runCatching { Uri.parse(raw).host }.getOrNull()?.takeIf { it.isNotBlank() }
+  return runCatching { raw.toUri().host }.getOrNull()?.takeIf { it.isNotBlank() }
     ?: raw.substringAfter("://")
       .substringBefore('/')
       .substringBefore('?')

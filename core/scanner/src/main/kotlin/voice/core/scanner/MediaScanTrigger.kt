@@ -60,6 +60,7 @@ internal constructor(
     get() = scanProgressReporter.bookErrors
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
   @Volatile
   private var scanningJob: Job? = null
 
