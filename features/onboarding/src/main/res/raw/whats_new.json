@@ -1,6 +1,29 @@
 {
   "pages": [
     {
+      "tag": "Volume & sound",
+      "title": "Tune the sound to your liking",
+      "lead": "Volume boost on the player is now a full 5-band console that works for audiobooks and music alike.",
+      "items": [
+        {
+          "icon": "eq",
+          "title": "5-band console",
+          "desc": "Five faders from 60 Hz to 12 kHz, double-tap to reset; boost volume by up to 12 dB"
+        },
+        {
+          "icon": "music",
+          "title": "11 sound profiles",
+          "desc": "Crisp narration, audio drama, bedtime soft, commute focus and more — one tap, or drag the faders to craft your own"
+        },
+        {
+          "icon": "stream",
+          "title": "Loudness leveling",
+          "desc": "An independent switch that evens out quiet and loud passages; falls back to a basic boost when the device has no equalizer"
+        }
+      ],
+      "note": "Volume boost is remembered per book; sound profiles apply everywhere"
+    },
+    {
       "tag": "Music & radio",
       "title": "Online sources can play music and radio now",
       "lead": "Besides audiobooks, you can now import music sources and live radio.",
@@ -22,29 +45,6 @@
         }
       ],
       "note": "The source SDK includes music, live, lyrics and stream samples to start from."
-    },
-    {
-      "tag": "Source login",
-      "title": "Online sources can sign in now",
-      "lead": "If a source needs an account, you can now open its sign-in page right inside the app.",
-      "items": [
-        {
-          "icon": "key",
-          "title": "Where to sign in",
-          "desc": "Settings → Sources; sources that support sign-in show a \"Sign in\" button."
-        },
-        {
-          "icon": "check",
-          "title": "After signing in",
-          "desc": "Switch between mobile and desktop pages. Search, chapters and playback then use your session automatically."
-        },
-        {
-          "icon": "shield",
-          "title": "Passwords stay out of the app",
-          "desc": "You sign in on the site's own page. The app only keeps the session cookie it is sent, per source and on this device."
-        }
-      ],
-      "note": "When signed out, chapters show the price of each episode."
     },
     {
       "tag": "Player",

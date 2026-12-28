@@ -37,7 +37,7 @@
 }
 ```
 
-`icon` 可选值（固定小图标，不用每次换）：`music`、`radio`、`stream`、`key`、`check`、`shield`、`folder`、`mode`、`widget`（写错会回退为 `check`）。
+`icon` 可选值（固定小图标，不用每次换）：`music`、`eq`、`radio`、`stream`、`key`、`check`、`shield`、`folder`、`mode`、`widget`（写错会回退为 `check`）。
 
 ## 3. 版本记录（无需改动）
 

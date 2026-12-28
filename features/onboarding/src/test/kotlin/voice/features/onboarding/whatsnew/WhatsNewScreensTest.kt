@@ -48,8 +48,8 @@ class WhatsNewScreensTest {
   @Config(qualifiers = "zh-rCN")
   fun `localized chinese config loads`() {
     val pages = pages()
-    assertEquals("接口源能听歌和电台了", pages[0].title)
-    assertEquals("接口源支持登录了", pages[1].title)
+    assertEquals("把声音调成你喜欢的样子", pages[0].title)
+    assertEquals("接口源能听歌和电台了", pages[1].title)
     assertEquals("把单集收藏到文件夹", pages[2].title)
   }
 
@@ -71,7 +71,7 @@ class WhatsNewScreensTest {
   }
 
   @Test
-  fun `first page lists music radio and stream without buttons`() {
+  fun `first page lists the new sound features without buttons`() {
     val pages = pages()
     composeRule.setContent {
       VoiceTheme {
@@ -84,10 +84,10 @@ class WhatsNewScreensTest {
       }
     }
 
-    composeRule.onNodeWithText("Online sources can play music and radio now").assertExists()
-    composeRule.onNodeWithText("Music sources").assertExists()
-    composeRule.onNodeWithText("Live radio").assertExists()
-    composeRule.onNodeWithText("Load as you listen").assertExists()
+    composeRule.onNodeWithText("Tune the sound to your liking").assertExists()
+    composeRule.onNodeWithText("5-band console").assertExists()
+    composeRule.onNodeWithText("11 sound profiles").assertExists()
+    composeRule.onNodeWithText("Loudness leveling").assertExists()
     composeRule.onNodeWithText("Next").assertDoesNotExist()
     composeRule.onNodeWithText("Skip").assertDoesNotExist()
     composeRule.onNodeWithText("Get Started").assertDoesNotExist()
@@ -128,11 +128,11 @@ class WhatsNewScreensTest {
       }
     }
 
-    composeRule.onNodeWithText("Online sources can play music and radio now").assertExists()
+    composeRule.onNodeWithText("Tune the sound to your liking").assertExists()
     composeRule.onNodeWithText("Get Started").assertDoesNotExist()
     composeRule.onRoot().performTouchInput { swipeLeft() }
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("Online sources can sign in now").assertExists()
+    composeRule.onNodeWithText("Online sources can play music and radio now").assertExists()
     composeRule.onNodeWithText("Get Started").assertDoesNotExist()
     composeRule.onRoot().performTouchInput { swipeLeft() }
     composeRule.waitForIdle()

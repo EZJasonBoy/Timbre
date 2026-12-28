@@ -42,6 +42,7 @@ internal object WhatsNewContent {
 
   private val icons = mapOf(
     "music" to OnboardingR.drawable.ic_whats_new_music,
+    "eq" to OnboardingR.drawable.ic_whats_new_eq,
     "radio" to OnboardingR.drawable.ic_whats_new_radio,
     "stream" to OnboardingR.drawable.ic_whats_new_stream,
     "key" to OnboardingR.drawable.ic_whats_new_key,
