@@ -1,8 +1,5 @@
 package voice.core.playback.misc
 
-import android.media.audiofx.AudioEffect
-import android.media.audiofx.DynamicsProcessing
-import android.media.audiofx.LoudnessEnhancer
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -13,8 +10,14 @@ import voice.core.data.audio.AudioEffectPreference
 import voice.core.logging.api.Logger
 import kotlin.properties.Delegates
 
+public enum class AudioEffectTier {
+  FULL,
+  LEGACY_EQ,
+  GAIN_ONLY,
+}
+
 internal interface AudioEffectBackend {
-  val isFallback: Boolean
+  val tier: AudioEffectTier
   fun apply(
     gain: Decibel,
     preference: AudioEffectPreference,
@@ -24,90 +27,12 @@ internal interface AudioEffectBackend {
 
 internal interface AudioEffectBackendFactory {
   fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend?
+  fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend?
   fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend?
 }
 
-private class AndroidAudioEffectBackendFactory : AudioEffectBackendFactory {
-
-  override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend? {
-    var effect: DynamicsProcessing? = null
-    return try {
-      effect = DynamicsProcessing(0, audioSession, AudioEffectDynamicsConfig.buildConfig())
-      val status = effect.setEnabled(true)
-      check(status == AudioEffect.SUCCESS) { "DynamicsProcessing enable failed with status=$status" }
-      DynamicsProcessingBackend(effect)
-    } catch (e: Throwable) {
-      if (e is VirtualMachineError) throw e
-      releaseSafely { effect?.release() }
-      Logger.w(e, "DynamicsProcessing unavailable for session=$audioSession; falling back to LoudnessEnhancer")
-      null
-    }
-  }
-
-  override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend? {
-    var enhancer: LoudnessEnhancer? = null
-    return try {
-      enhancer = LoudnessEnhancer(audioSession)
-      val status = enhancer.setEnabled(true)
-      check(status == AudioEffect.SUCCESS) { "LoudnessEnhancer enable failed with status=$status" }
-      LoudnessEnhancerBackend(enhancer)
-    } catch (e: Throwable) {
-      if (e is VirtualMachineError) throw e
-      releaseSafely { enhancer?.release() }
-      Logger.d(e)
-      null
-    }
-  }
-
-  private class DynamicsProcessingBackend(private val processing: DynamicsProcessing) : AudioEffectBackend {
-    override val isFallback: Boolean = false
-
-    override fun apply(
-      gain: Decibel,
-      preference: AudioEffectPreference,
-    ) {
-      val clampedGain = gain.value.coerceIn(0F, VolumeGain.MAX_GAIN.value)
-      val normalized = preference.normalized()
-      processing.setInputGainAllChannelsTo(clampedGain)
-      processing.setPreEqAllChannelsTo(AudioEffectDynamicsConfig.buildPreEq(normalized.bandGainsDb))
-      processing.setMbcAllChannelsTo(AudioEffectDynamicsConfig.buildMbc(normalized.smartLeveling))
-      processing.setLimiterAllChannelsTo(AudioEffectDynamicsConfig.buildLimiter())
-      if (!processing.enabled) {
-        val status = processing.setEnabled(true)
-        check(status == AudioEffect.SUCCESS) { "DynamicsProcessing re-enable failed with status=$status" }
-      }
-    }
-
-    override fun release() {
-      releaseSafely { processing.release() }
-    }
-  }
-
-  private class LoudnessEnhancerBackend(private val enhancer: LoudnessEnhancer) : AudioEffectBackend {
-    override val isFallback: Boolean = true
-
-    override fun apply(
-      gain: Decibel,
-      preference: AudioEffectPreference,
-    ) {
-      val clampedGain = Decibel(gain.value.coerceIn(0F, VolumeGain.MAX_GAIN.value))
-      enhancer.setTargetGain(clampedGain.milliBel)
-    }
-
-    override fun release() {
-      releaseSafely { enhancer.release() }
-    }
-  }
-}
-
-private inline fun releaseSafely(block: () -> Unit) {
-  try {
-    block()
-  } catch (e: VirtualMachineError) {
-    throw e
-  } catch (e: Throwable) {
-    Logger.d(e)
-  }
+internal fun Decibel.clamped(): Decibel {
+  return Decibel(value.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
 }
 
 class VolumeGainSetter internal constructor(private val backendFactory: AudioEffectBackendFactory) {
@@ -116,85 +41,86 @@ class VolumeGainSetter internal constructor(private val backendFactory: AudioEff
   constructor() : this(AndroidAudioEffectBackendFactory())
 
   private var currentConfiguration: CurrentConfiguration? = null
-  private var sessionFallbackActive: Boolean = false
+  private var exhaustedSession: Int? = null
 
   fun set(
     gain: Decibel,
     audioSession: Int,
     preference: AudioEffectPreference = AudioEffectPreference.Default,
-  ): Boolean {
-    val sanitizedGain = Decibel(gain.value.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
+  ): AudioEffectTier {
+    val sanitizedGain = gain.clamped()
     val normalizedPreference = preference.normalized()
     Logger.v(
       "set gain=$sanitizedGain, session=$audioSession, preset=${normalizedPreference.preset}, smart=${normalizedPreference.smartLeveling}",
     )
     if (audioSession <= 0) {
       reset()
-      return false
+      return AudioEffectTier.FULL
     }
     if (sanitizedGain == Decibel.Zero && normalizedPreference.isNeutral) {
       reset()
       Logger.v("Neutral audio effect settings. Detach the effect.")
-      return false
+      return AudioEffectTier.FULL
+    }
+    if (exhaustedSession == audioSession) {
+      return AudioEffectTier.GAIN_ONLY
     }
 
     val existing = currentConfiguration
     if (existing != null && existing.audioSession == audioSession) {
       if (existing.gain == sanitizedGain && existing.preference == normalizedPreference) {
-        return existing.backend.isFallback
+        return existing.backend.tier
       }
       if (tryApply(existing.backend, sanitizedGain, normalizedPreference)) {
         currentConfiguration = existing.copy(gain = sanitizedGain, preference = normalizedPreference)
-        return existing.backend.isFallback
+        return existing.backend.tier
       }
-      // Existing backend failed mid-session; fall back or re-create cleanly.
-      val preferFallback = !existing.backend.isFallback
-      reset(keepFallbackFlag = preferFallback)
-      return createAndApply(audioSession, sanitizedGain, normalizedPreference, forceFallback = preferFallback)
+      val nextTier = when (existing.backend.tier) {
+        AudioEffectTier.FULL -> AudioEffectTier.LEGACY_EQ
+        AudioEffectTier.LEGACY_EQ -> AudioEffectTier.GAIN_ONLY
+        AudioEffectTier.GAIN_ONLY -> AudioEffectTier.GAIN_ONLY
+      }
+      reset()
+      return createAndApply(audioSession, sanitizedGain, normalizedPreference, startingTier = nextTier)
     }
 
     reset()
-    return createAndApply(audioSession, sanitizedGain, normalizedPreference, forceFallback = false)
+    return createAndApply(audioSession, sanitizedGain, normalizedPreference, startingTier = AudioEffectTier.FULL)
   }
 
   fun reset() {
-    reset(keepFallbackFlag = false)
-  }
-
-  private fun reset(keepFallbackFlag: Boolean) {
     Logger.v("reset")
     currentConfiguration?.backend?.release()
     currentConfiguration = null
-    if (!keepFallbackFlag) {
-      sessionFallbackActive = false
-    }
+    exhaustedSession = null
   }
 
   private fun createAndApply(
     audioSession: Int,
     gain: Decibel,
     preference: AudioEffectPreference,
-    forceFallback: Boolean,
-  ): Boolean {
-    if (!forceFallback) {
-      val dpBackend = backendFactory.createDynamicsProcessing(audioSession)
-      if (dpBackend != null) {
-        if (tryApply(dpBackend, gain, preference)) {
-          currentConfiguration = CurrentConfiguration(dpBackend, gain, preference, audioSession)
-          sessionFallbackActive = false
-          return false
-        }
-        dpBackend.release()
+    startingTier: AudioEffectTier,
+  ): AudioEffectTier {
+    val candidates = buildList {
+      if (startingTier == AudioEffectTier.FULL) {
+        add { backendFactory.createDynamicsProcessing(audioSession) }
       }
+      if (startingTier != AudioEffectTier.GAIN_ONLY) {
+        add { backendFactory.createLegacyEqualizer(audioSession) }
+      }
+      add { backendFactory.createLoudnessEnhancer(audioSession) }
     }
-    sessionFallbackActive = true
-    val fallbackBackend = backendFactory.createLoudnessEnhancer(audioSession) ?: return sessionFallbackActive
-    if (tryApply(fallbackBackend, gain, preference)) {
-      currentConfiguration = CurrentConfiguration(fallbackBackend, gain, preference, audioSession)
-    } else {
-      fallbackBackend.release()
+    for (create in candidates) {
+      val backend = create() ?: continue
+      if (tryApply(backend, gain, preference)) {
+        currentConfiguration = CurrentConfiguration(backend, gain, preference, audioSession)
+        exhaustedSession = null
+        return backend.tier
+      }
+      backend.release()
     }
-    return sessionFallbackActive
+    exhaustedSession = audioSession
+    return AudioEffectTier.GAIN_ONLY
   }
 
   private fun tryApply(
@@ -207,7 +133,7 @@ class VolumeGainSetter internal constructor(private val backendFactory: AudioEff
       true
     } catch (e: Throwable) {
       if (e is VirtualMachineError) throw e
-      Logger.w(e, "Audio effect apply failed")
+      Logger.w(e, "Audio effect apply failed for tier=${backend.tier}")
       false
     }
   }
@@ -224,8 +150,8 @@ class VolumeGainSetter internal constructor(private val backendFactory: AudioEff
 @Inject
 class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
 
-  private val _fallbackActive = MutableStateFlow(false)
-  val fallbackActive: StateFlow<Boolean> = _fallbackActive.asStateFlow()
+  private val _activeTier = MutableStateFlow(AudioEffectTier.FULL)
+  val activeTier: StateFlow<AudioEffectTier> = _activeTier.asStateFlow()
 
   var gain: Decibel by Delegates.observable(Decibel(0F)) { _, _, _ -> updateAudioEffects() }
   var effectPreference: AudioEffectPreference by Delegates.observable(AudioEffectPreference.Default) { _, _, _ ->
@@ -237,10 +163,10 @@ class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
     Logger.v("updateAudioEffects(audioSessionId=$audioSessionId, gain=$gain, preset=${effectPreference.preset})")
     val sessionId = audioSessionId
     if (sessionId != null && sessionId > 0) {
-      _fallbackActive.value = volumeGainSetter.set(gain, sessionId, effectPreference)
+      _activeTier.value = volumeGainSetter.set(gain, sessionId, effectPreference)
     } else {
       volumeGainSetter.reset()
-      _fallbackActive.value = false
+      _activeTier.value = AudioEffectTier.FULL
     }
   }
 

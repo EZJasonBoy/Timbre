@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import voice.core.data.audio.AudioEffectPreset
+import voice.core.playback.misc.AudioEffectTier
 import voice.core.playback.misc.Decibel
 import voice.features.playbackScreen.view.CloseIcon
 import voice.core.strings.R as StringsR
@@ -45,6 +46,13 @@ internal fun VolumeGainDialog(
     LocalWindowInfo.current.containerSize.height.toDp()
   }
   val preference = dialogState.effectPreference.normalized()
+  val eqEnabled = dialogState.effectTier != AudioEffectTier.GAIN_ONLY
+  val levelingSupported = dialogState.effectTier == AudioEffectTier.FULL
+  val noticeRes = when (dialogState.effectTier) {
+    AudioEffectTier.FULL -> null
+    AudioEffectTier.LEGACY_EQ -> StringsR.string.playback_audio_effect_legacy_eq_notice
+    AudioEffectTier.GAIN_ONLY -> StringsR.string.playback_audio_effect_fallback_notice
+  }
   val canReset = dialogState.gain != Decibel.Zero ||
     !preference.isNeutral ||
     preference.preset != AudioEffectPreset.ORIGINAL
@@ -87,14 +95,14 @@ internal fun VolumeGainDialog(
           .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        if (dialogState.usingFallback) {
+        if (noticeRes != null) {
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
           ) {
             Text(
-              text = stringResource(StringsR.string.playback_audio_effect_fallback_notice),
+              text = stringResource(noticeRes),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSecondaryContainer,
               modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -120,11 +128,12 @@ internal fun VolumeGainDialog(
           ) {
             FrequencyResponseCard(
               bandGainsDb = preference.bandGainsDb,
-              enabled = !dialogState.usingFallback,
+              enabled = eqEnabled,
               modifier = Modifier.fillMaxWidth(),
             )
             SmartLevelingConsoleCard(
               enabled = preference.smartLeveling,
+              supported = levelingSupported,
               onChange = viewModel::onSmartLevelingChanged,
               modifier = Modifier.fillMaxWidth(),
             )
@@ -139,7 +148,7 @@ internal fun VolumeGainDialog(
 
         VerticalFaderBank(
           bandGainsDb = preference.bandGainsDb,
-          enabled = !dialogState.usingFallback,
+          enabled = eqEnabled,
           onBandChange = viewModel::onEqualizerBandChanged,
         )
 

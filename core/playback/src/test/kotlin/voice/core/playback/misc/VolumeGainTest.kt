@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class VolumeGainTest {
 
   private class FakeBackend(
-    override val isFallback: Boolean,
+    override val tier: AudioEffectTier,
     private val failOnApply: Boolean = false,
   ) : AudioEffectBackend {
     var applyCount: Int = 0
@@ -42,7 +42,7 @@ class VolumeGainTest {
     val volumeGain = VolumeGain(setter)
 
     volumeGain.audioSessionId = 42
-    assertFalse(volumeGain.fallbackActive.value)
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
   }
 
   @Test
@@ -50,9 +50,10 @@ class VolumeGainTest {
     val backends = mutableMapOf<Int, FakeBackend>()
     val factory = object : AudioEffectBackendFactory {
       override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend {
-        return FakeBackend(isFallback = false).also { backends[audioSession] = it }
+        return FakeBackend(tier = AudioEffectTier.FULL).also { backends[audioSession] = it }
       }
 
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend? = null
       override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend? = null
     }
     val volumeGain = VolumeGain(VolumeGainSetter(factory))
@@ -61,7 +62,7 @@ class VolumeGainTest {
     volumeGain.effectPreference = AudioEffectPreference.Default.withPreset(AudioEffectPreset.VOICE_CLARITY)
     val firstBackend = backends.getValue(10)
     assertEquals(1, firstBackend.applyCount)
-    assertFalse(volumeGain.fallbackActive.value)
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
 
     volumeGain.gain = Decibel(4.5F)
     volumeGain.effectPreference = volumeGain.effectPreference.copy(smartLeveling = true)
@@ -82,41 +83,59 @@ class VolumeGainTest {
   }
 
   @Test
-  fun `falls back to loudness enhancer when dynamics processing fails and recovers on valid session`() {
+  fun `falls back through legacy equalizer before loudness enhancer and recovers on new session`() {
     var dpShouldFail = true
-    val fallbackBackends = mutableMapOf<Int, FakeBackend>()
+    var legacyEqShouldFail = false
+    val legacyBackends = mutableMapOf<Int, FakeBackend>()
+    val gainOnlyBackends = mutableMapOf<Int, FakeBackend>()
     val dpBackends = mutableMapOf<Int, FakeBackend>()
     val factory = object : AudioEffectBackendFactory {
       override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend? {
         if (dpShouldFail) return null
-        return FakeBackend(isFallback = false).also { dpBackends[audioSession] = it }
+        return FakeBackend(tier = AudioEffectTier.FULL).also { dpBackends[audioSession] = it }
+      }
+
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend? {
+        if (legacyEqShouldFail) return null
+        return FakeBackend(tier = AudioEffectTier.LEGACY_EQ).also { legacyBackends[audioSession] = it }
       }
 
       override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend {
-        return FakeBackend(isFallback = true).also { fallbackBackends[audioSession] = it }
+        return FakeBackend(tier = AudioEffectTier.GAIN_ONLY).also { gainOnlyBackends[audioSession] = it }
       }
     }
     val volumeGain = VolumeGain(VolumeGainSetter(factory))
 
+    // Tier 2: DynamicsProcessing unavailable -> Legacy Equalizer keeps EQ active.
     volumeGain.audioSessionId = 7
     volumeGain.gain = Decibel(6F)
-    assertTrue(volumeGain.fallbackActive.value)
-    assertEquals(Decibel(6F), fallbackBackends.getValue(7).lastGain)
+    assertEquals(AudioEffectTier.LEGACY_EQ, volumeGain.activeTier.value)
+    assertEquals(Decibel(6F), legacyBackends.getValue(7).lastGain)
 
-    dpShouldFail = false
+    // Tier 3: both DynamicsProcessing and Equalizer unavailable -> Gain only.
+    legacyEqShouldFail = true
     volumeGain.audioSessionId = 8
-    assertFalse(volumeGain.fallbackActive.value)
-    assertTrue(fallbackBackends.getValue(7).released)
-    assertEquals(Decibel(6F), dpBackends.getValue(8).lastGain)
+    assertEquals(AudioEffectTier.GAIN_ONLY, volumeGain.activeTier.value)
+    assertTrue(legacyBackends.getValue(7).released)
+    assertEquals(Decibel(6F), gainOnlyBackends.getValue(8).lastGain)
+
+    // Recovery on new session when DynamicsProcessing works again.
+    dpShouldFail = false
+    volumeGain.audioSessionId = 9
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
+    assertTrue(gainOnlyBackends.getValue(8).released)
+    assertEquals(Decibel(6F), dpBackends.getValue(9).lastGain)
   }
 
   @Test
-  fun `mid session apply failure transitions to loudness enhancer fallback`() {
-    val failingDp = FakeBackend(isFallback = false, failOnApply = true)
-    val fallback = FakeBackend(isFallback = true)
+  fun `mid session apply failure cascades cleanly down tiers`() {
+    val failingDp = FakeBackend(tier = AudioEffectTier.FULL, failOnApply = true)
+    val failingLegacyEq = FakeBackend(tier = AudioEffectTier.LEGACY_EQ, failOnApply = true)
+    val gainOnly = FakeBackend(tier = AudioEffectTier.GAIN_ONLY)
     val factory = object : AudioEffectBackendFactory {
       override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend = failingDp
-      override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend = fallback
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend = failingLegacyEq
+      override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend = gainOnly
     }
     val volumeGain = VolumeGain(VolumeGainSetter(factory))
 
@@ -124,28 +143,83 @@ class VolumeGainTest {
     volumeGain.gain = Decibel(3F)
 
     assertTrue(failingDp.released)
-    assertTrue(volumeGain.fallbackActive.value)
-    assertEquals(Decibel(3F), fallback.lastGain)
+    assertTrue(failingLegacyEq.released)
+    assertEquals(AudioEffectTier.GAIN_ONLY, volumeGain.activeTier.value)
+    assertEquals(Decibel(3F), gainOnly.lastGain)
   }
 
   @Test
   fun `invalid audio session id detaches safely`() {
-    val backend = FakeBackend(isFallback = false)
+    val backend = FakeBackend(tier = AudioEffectTier.FULL)
     val factory = object : AudioEffectBackendFactory {
       override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend = backend
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend? = null
       override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend? = null
     }
     val volumeGain = VolumeGain(VolumeGainSetter(factory))
     volumeGain.gain = Decibel(5F)
     volumeGain.audioSessionId = 0
-    assertFalse(volumeGain.fallbackActive.value)
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
     assertEquals(0, backend.applyCount)
 
     volumeGain.audioSessionId = 12
     assertEquals(1, backend.applyCount)
     volumeGain.audioSessionId = null
     assertTrue(backend.released)
-    assertFalse(volumeGain.fallbackActive.value)
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
+  }
+
+  @Test
+  fun `hardware equalizer frequency mapping interpolates and clamps safely`() {
+    val mapped = mapUiBandGainsToHardwareLevelsMb(
+      uiGainsDb = listOf(-6F, 0F, 6F, 12F, -12F),
+      uiCenterFrequenciesHz = AudioEffectPreference.BAND_CENTER_FREQUENCIES_HZ,
+      hardwareCenterFrequenciesHz = listOf(40F, 60F, 250F, 1_000F, 4_000F, 14_000F),
+      minLevelMb = -900,
+      maxLevelMb = 900,
+    )
+    assertEquals(
+      listOf<Short>(-600, -600, 0, 600, 900, -900),
+      mapped,
+    )
+  }
+
+  @Test
+  fun `exhausted session avoids recreating backends until session changes or resets`() {
+    var dpAttempts = 0
+    var eqAttempts = 0
+    var leAttempts = 0
+    val factory = object : AudioEffectBackendFactory {
+      override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend? {
+        dpAttempts++
+        return null
+      }
+
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend? {
+        eqAttempts++
+        return null
+      }
+
+      override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend? {
+        leAttempts++
+        return null
+      }
+    }
+    val volumeGain = VolumeGain(VolumeGainSetter(factory))
+    volumeGain.audioSessionId = 33
+    volumeGain.gain = Decibel(2F)
+    volumeGain.gain = Decibel(4F)
+    volumeGain.gain = Decibel(6F)
+
+    assertEquals(1, dpAttempts)
+    assertEquals(1, eqAttempts)
+    assertEquals(1, leAttempts)
+    assertEquals(AudioEffectTier.GAIN_ONLY, volumeGain.activeTier.value)
+
+    volumeGain.audioSessionId = 34
+    assertEquals(2, dpAttempts)
+    assertEquals(2, eqAttempts)
+    assertEquals(2, leAttempts)
   }
 
   @Test

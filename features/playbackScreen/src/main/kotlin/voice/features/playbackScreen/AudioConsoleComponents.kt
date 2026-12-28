@@ -395,20 +395,22 @@ internal fun FrequencyResponseCard(
 @Composable
 internal fun SmartLevelingConsoleCard(
   enabled: Boolean,
+  supported: Boolean,
   onChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
+  val active = enabled && supported
   Surface(
     modifier = modifier.height(70.dp),
     shape = RoundedCornerShape(18.dp),
-    color = if (enabled) colors.primaryContainer.copy(alpha = 0.55F) else colors.surfaceContainerHigh,
-    border = if (enabled) BorderStroke(1.dp, colors.primary.copy(alpha = 0.45F)) else null,
+    color = if (active) colors.primaryContainer.copy(alpha = 0.55F) else colors.surfaceContainerHigh,
+    border = if (active) BorderStroke(1.dp, colors.primary.copy(alpha = 0.45F)) else null,
   ) {
     Row(
       modifier = Modifier
         .fillMaxSize()
-        .clickable(role = Role.Switch) { onChange(!enabled) }
+        .clickable(enabled = supported, role = Role.Switch) { onChange(!enabled) }
         .padding(horizontal = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,25 +422,31 @@ internal fun SmartLevelingConsoleCard(
         Text(
           text = stringResource(StringsR.string.playback_audio_effect_smart_leveling),
           style = MaterialTheme.typography.titleSmall,
+          color = if (supported) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.55F),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         Text(
           text = stringResource(
-            if (enabled) {
+            if (active) {
               StringsR.string.playback_audio_effect_smart_leveling_on
             } else {
               StringsR.string.playback_audio_effect_smart_leveling_off
             },
           ),
           style = MaterialTheme.typography.labelSmall,
-          color = if (enabled) colors.onPrimaryContainer.copy(alpha = 0.85F) else colors.onSurfaceVariant,
+          color = when {
+            !supported -> colors.onSurfaceVariant.copy(alpha = 0.45F)
+            active -> colors.onPrimaryContainer.copy(alpha = 0.85F)
+            else -> colors.onSurfaceVariant
+          },
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
       }
       Switch(
-        checked = enabled,
+        checked = active,
+        enabled = supported,
         onCheckedChange = null,
       )
     }

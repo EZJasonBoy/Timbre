@@ -153,9 +153,9 @@ fun BookPlayScreen(
         SpeedDialog(dialogState, viewModel)
       }
       is BookPlayDialogViewState.VolumeGainDialog -> {
-        val usingFallback by viewModel.audioEffectFallback.collectAsState()
+        val effectTier by viewModel.audioEffectTier.collectAsState()
         VolumeGainDialog(
-          dialogState = dialogState.copy(usingFallback = usingFallback),
+          dialogState = dialogState.copy(effectTier = effectTier),
           viewModel = viewModel,
         )
       }

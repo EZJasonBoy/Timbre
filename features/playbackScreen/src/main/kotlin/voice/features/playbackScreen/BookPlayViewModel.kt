@@ -50,6 +50,7 @@ import voice.core.online.OnlinePlaybackCatalog
 import voice.core.online.OnlineSubtitleCue
 import voice.core.playback.CurrentBookResolver
 import voice.core.playback.PlayerController
+import voice.core.playback.misc.AudioEffectTier
 import voice.core.playback.misc.Decibel
 import voice.core.playback.misc.VolumeGain
 import voice.core.playback.overlay
@@ -117,8 +118,8 @@ class BookPlayViewModel(
   internal val sourceError: State<BookPlaySourceErrorViewState?>
     field = mutableStateOf<BookPlaySourceErrorViewState?>(null)
 
-  internal val audioEffectFallback: StateFlow<Boolean>
-    get() = volumeGain.fallbackActive
+  internal val audioEffectTier: StateFlow<AudioEffectTier>
+    get() = volumeGain.activeTier
 
   private var pendingAudioEffect: AudioEffectPreference? = null
   private var audioEffectPersistJob: Job? = null
@@ -727,7 +728,7 @@ class BookPlayViewModel(
       maxGain = VolumeGain.MAX_GAIN,
       valueFormatted = volumeGainFormatter.format(gain),
       effectPreference = preference,
-      usingFallback = volumeGain.fallbackActive.value,
+      effectTier = volumeGain.activeTier.value,
     )
   }
 

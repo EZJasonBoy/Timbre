@@ -198,6 +198,7 @@
     <string name="playback.audio_effect.smart_leveling_off">Off · original dynamics</string>
     <string name="playback.audio_effect.eq_title">5-band console</string>
     <string name="playback.audio_effect.eq_double_tap_hint">Double-tap band to zero</string>
+    <string name="playback.audio_effect.legacy_eq_notice">Using compatible equalizer mode; loudness leveling is unavailable on this output.</string>
     <string name="playback.audio_effect.fallback_notice">Equalizer is unavailable on this audio output; using basic volume boost.</string>
     <!-- Value shown when the intro/outro skip is turned off. -->
     <string name="playback.skip.off">Off</string>

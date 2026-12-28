@@ -116,6 +116,7 @@
     <string name="playback.audio_effect.smart_leveling_off">未开启 · 保持原动态</string>
     <string name="playback.audio_effect.eq_title">5 段调音推子</string>
     <string name="playback.audio_effect.eq_double_tap_hint">双击推子归零</string>
+    <string name="playback.audio_effect.legacy_eq_notice">已自动切换为兼容均衡器模式，当前设备暂不支持响度平衡</string>
     <string name="playback.audio_effect.fallback_notice">当前设备音频输出暂不支持均衡器，已自动回退为基础音量提升</string>
     <string name="playback.skip.off">关闭</string>
     <string name="playback.skip.seconds">%1$d 秒</string>

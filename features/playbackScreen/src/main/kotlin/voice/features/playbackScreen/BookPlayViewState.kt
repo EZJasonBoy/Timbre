@@ -7,6 +7,7 @@ import voice.core.data.audio.AudioEffectPreference
 import voice.core.online.OnlinePlaybackErrorKind
 import voice.core.online.OnlineSubtitleCue
 import voice.core.playback.PlaybackMode
+import voice.core.playback.misc.AudioEffectTier
 import voice.core.playback.misc.Decibel
 import voice.features.sleepTimer.SleepTimerViewState
 import kotlin.time.Duration
@@ -82,7 +83,7 @@ internal sealed interface BookPlayDialogViewState {
     val valueFormatted: String,
     val maxGain: Decibel,
     val effectPreference: AudioEffectPreference = AudioEffectPreference.Default,
-    val usingFallback: Boolean = false,
+    val effectTier: AudioEffectTier = AudioEffectTier.FULL,
   ) : BookPlayDialogViewState
 
   data class SkipDialog(
