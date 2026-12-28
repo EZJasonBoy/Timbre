@@ -47,47 +47,48 @@ internal object AudioEffectDynamicsConfig {
   }
 
   fun buildMbc(smartLeveling: Boolean): DynamicsProcessing.Mbc {
+    val makeupGainDb = if (smartLeveling) 1.5F else 0F
     return DynamicsProcessing.Mbc(true, smartLeveling, MBC_BAND_COUNT).apply {
       mbcCutoffFrequenciesHz.forEachIndexed { index, cutoffHz ->
         val band = when (index) {
           0 -> DynamicsProcessing.MbcBand(
             smartLeveling,
             cutoffHz,
-            10F,
-            150F,
-            2.5F,
-            -20F,
+            15F,
+            180F,
+            2.0F,
+            -18F,
             6F,
             -80F,
             1.0F,
             0F,
-            if (smartLeveling) 1.5F else 0F,
+            makeupGainDb,
           )
           1 -> DynamicsProcessing.MbcBand(
             smartLeveling,
             cutoffHz,
-            6F,
-            140F,
-            3.0F,
-            -24F,
+            12F,
+            160F,
+            2.2F,
+            -18F,
             6F,
             -80F,
             1.0F,
             0F,
-            if (smartLeveling) 4.0F else 0F,
+            makeupGainDb,
           )
           else -> DynamicsProcessing.MbcBand(
             smartLeveling,
             cutoffHz,
-            5F,
-            120F,
-            2.5F,
-            -22F,
+            10F,
+            150F,
+            2.0F,
+            -18F,
             6F,
             -80F,
             1.0F,
             0F,
-            if (smartLeveling) 2.5F else 0F,
+            makeupGainDb,
           )
         }
         setBand(index, band)

@@ -193,9 +193,9 @@
     <string name="playback.audio_effect.preset.vintage_tape_desc">Soft rolled-off nostalgic tone</string>
     <string name="playback.audio_effect.preset.custom">Custom</string>
     <string name="playback.audio_effect.preset.custom_desc">Tune the 5 faders freely</string>
-    <string name="playback.audio_effect.smart_leveling">Smart volume leveling</string>
-    <string name="playback.audio_effect.smart_leveling_on">Active · balanced</string>
-    <string name="playback.audio_effect.smart_leveling_off">Off · original</string>
+    <string name="playback.audio_effect.smart_leveling">Loudness leveling</string>
+    <string name="playback.audio_effect.smart_leveling_on">On · independent</string>
+    <string name="playback.audio_effect.smart_leveling_off">Off · original dynamics</string>
     <string name="playback.audio_effect.eq_title">5-band console</string>
     <string name="playback.audio_effect.eq_double_tap_hint">Double-tap band to zero</string>
     <string name="playback.audio_effect.fallback_notice">Equalizer is unavailable on this audio output; using basic volume boost.</string>

@@ -111,9 +111,9 @@
     <string name="playback.audio_effect.preset.vintage_tape_desc">收敛两端频段，柔和怀旧</string>
     <string name="playback.audio_effect.preset.custom">自定义</string>
     <string name="playback.audio_effect.preset.custom_desc">自由调节 5 段调音推子</string>
-    <string name="playback.audio_effect.smart_leveling">智能音量均衡</string>
-    <string name="playback.audio_effect.smart_leveling_on">已开启 · 平衡轻响</string>
-    <string name="playback.audio_effect.smart_leveling_off">未开启 · 原动态</string>
+    <string name="playback.audio_effect.smart_leveling">响度平衡</string>
+    <string name="playback.audio_effect.smart_leveling_on">已开启 · 独立于预设</string>
+    <string name="playback.audio_effect.smart_leveling_off">未开启 · 保持原动态</string>
     <string name="playback.audio_effect.eq_title">5 段调音推子</string>
     <string name="playback.audio_effect.eq_double_tap_hint">双击推子归零</string>
     <string name="playback.audio_effect.fallback_notice">当前设备音频输出暂不支持均衡器，已自动回退为基础音量提升</string>
