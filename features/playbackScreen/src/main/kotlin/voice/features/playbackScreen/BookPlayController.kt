@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,7 +153,11 @@ fun BookPlayScreen(
         SpeedDialog(dialogState, viewModel)
       }
       is BookPlayDialogViewState.VolumeGainDialog -> {
-        VolumeGainDialog(dialogState, viewModel)
+        val usingFallback by viewModel.audioEffectFallback.collectAsState()
+        VolumeGainDialog(
+          dialogState = dialogState.copy(usingFallback = usingFallback),
+          viewModel = viewModel,
+        )
       }
       is BookPlayDialogViewState.SkipDialog -> {
         SkipDialog(dialogState, viewModel)

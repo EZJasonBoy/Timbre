@@ -17,6 +17,7 @@ import voice.core.data.BookId
 import voice.core.data.GridMode
 import voice.core.data.ThemeColorScheme
 import voice.core.data.ThemeMode
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.FeatureFlagOverride
 import java.io.File
@@ -141,6 +142,17 @@ public interface StoreModule {
       serializer = SleepTimerPreference.Companion.serializer(),
       fileName = "sleepTime3",
       defaultValue = SleepTimerPreference.Default,
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
+  @AudioEffectPreferenceStore
+  private fun audioEffectPreference(factory: VoiceDataStoreFactory): DataStore<AudioEffectPreference> {
+    return factory.create(
+      serializer = AudioEffectPreference.serializer(),
+      fileName = "audioEffectPreference",
+      defaultValue = AudioEffectPreference.Default,
     )
   }
 

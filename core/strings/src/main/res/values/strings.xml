@@ -169,6 +169,36 @@
     <string name="playback.option.skip_silence">Skip Silence</string>
     <!-- Menu and dialog title for changing volume gain. -->
     <string name="playback.option.volume_boost">Volume boost</string>
+    <string name="playback.audio_effect.title">Volume &amp; equalizer</string>
+    <string name="playback.audio_effect.reset">Reset</string>
+    <string name="playback.audio_effect.preset.original">Standard</string>
+    <string name="playback.audio_effect.preset.original_desc">Flat response, natural recording</string>
+    <string name="playback.audio_effect.preset.voice_clarity">Crisp narration</string>
+    <string name="playback.audio_effect.preset.voice_clarity_desc">Tighten lows, sharpen diction</string>
+    <string name="playback.audio_effect.preset.audio_drama">Audio drama</string>
+    <string name="playback.audio_effect.preset.audio_drama_desc">Balanced ambiance and dialogue</string>
+    <string name="playback.audio_effect.preset.podcast_warmth">Warm radio</string>
+    <string name="playback.audio_effect.preset.podcast_warmth_desc">Smooth low-mids for storytelling</string>
+    <string name="playback.audio_effect.preset.night_sleep">Bedtime soft</string>
+    <string name="playback.audio_effect.preset.night_sleep_desc">Gentle highs for long listening</string>
+    <string name="playback.audio_effect.preset.car_enhance">Commute focus</string>
+    <string name="playback.audio_effect.preset.car_enhance_desc">Cut rumble, bring voice forward</string>
+    <string name="playback.audio_effect.preset.bass_depth">Deep bass</string>
+    <string name="playback.audio_effect.preset.bass_depth_desc">Fuller low end and presence</string>
+    <string name="playback.audio_effect.preset.treble_air">Airy detail</string>
+    <string name="playback.audio_effect.preset.treble_air_desc">Brighter highs and openness</string>
+    <string name="playback.audio_effect.preset.open_hall">Spatial</string>
+    <string name="playback.audio_effect.preset.open_hall_desc">Subtle V-shape for wider stage</string>
+    <string name="playback.audio_effect.preset.vintage_tape">Vintage tape</string>
+    <string name="playback.audio_effect.preset.vintage_tape_desc">Soft rolled-off nostalgic tone</string>
+    <string name="playback.audio_effect.preset.custom">Custom</string>
+    <string name="playback.audio_effect.preset.custom_desc">Tune the 5 faders freely</string>
+    <string name="playback.audio_effect.smart_leveling">Smart volume leveling</string>
+    <string name="playback.audio_effect.smart_leveling_on">Active · balanced</string>
+    <string name="playback.audio_effect.smart_leveling_off">Off · original</string>
+    <string name="playback.audio_effect.eq_title">5-band console</string>
+    <string name="playback.audio_effect.eq_double_tap_hint">Double-tap band to zero</string>
+    <string name="playback.audio_effect.fallback_notice">Equalizer is unavailable on this audio output; using basic volume boost.</string>
     <!-- Value shown when the intro/outro skip is turned off. -->
     <string name="playback.skip.off">Off</string>
     <!-- Intro/outro skip duration, e.g. "30 s". -->
@@ -419,6 +449,7 @@
     <string name="a11y.slider.playback_progress">Playback progress</string>
     <string name="a11y.slider.speed">Playback speed</string>
     <string name="a11y.slider.volume_gain">Volume gain</string>
+    <string name="a11y.slider.eq_band">%1$s equalizer gain</string>
     <string name="a11y.slider.preload">Preload count</string>
     <string name="a11y.slider.time">Time</string>
     <string name="a11y.action.forward">Forward 30 seconds</string>

@@ -89,3 +89,7 @@ public annotation class PlayButtonLongPressHintStore
  */
 @Qualifier
 public annotation class WhatsNewSeenInstallStore
+
+/** Global audio equalizer and smart leveling preferences. */
+@Qualifier
+public annotation class AudioEffectPreferenceStore

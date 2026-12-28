@@ -27,6 +27,7 @@ import voice.core.data.ChapterId
 import voice.core.data.PlaybackPosition
 import voice.core.data.TrackSidecarReader
 import voice.core.data.TrackSidecars
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
@@ -37,6 +38,8 @@ import voice.core.playback.CurrentBookResolver
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlaybackMode
 import voice.core.playback.PlayerController
+import voice.core.playback.misc.VolumeGain
+import voice.core.playback.misc.VolumeGainSetter
 import voice.core.playback.playstate.PlayStateManager
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerState
@@ -448,6 +451,8 @@ class PlayerUiViewModelRegressionTest {
       batteryOptimization = mockk(),
       dispatcherProvider = DispatcherProvider(context, context, context),
       sleepTimerPreferenceStore = MemoryDataStore(SleepTimerPreference.Default),
+      audioEffectPreferenceStore = MemoryDataStore(AudioEffectPreference.Default),
+      volumeGain = VolumeGain(VolumeGainSetter()),
       experimentalPlaybackPersistenceFeatureFlag = flag,
       kioskModeFeatureFlag = MemoryFeatureFlag(false),
       bookId = id,

@@ -14,10 +14,12 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -30,11 +32,14 @@ import voice.core.data.ChapterId
 import voice.core.data.KioskModeDemoData
 import voice.core.data.PlaybackPosition
 import voice.core.data.TrackSidecarReader
+import voice.core.data.audio.AudioEffectPreference
+import voice.core.data.audio.AudioEffectPreset
 import voice.core.data.durationMs
 import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
+import voice.core.data.store.AudioEffectPreferenceStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
@@ -85,6 +90,9 @@ class BookPlayViewModel(
   private val sidecarReader: TrackSidecarReader,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
+  @AudioEffectPreferenceStore
+  private val audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
+  private val volumeGain: VolumeGain,
   @ExperimentalPlaybackPersistenceQualifier
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
   @KioskModeFeatureFlagQualifier
@@ -108,6 +116,12 @@ class BookPlayViewModel(
    */
   internal val sourceError: State<BookPlaySourceErrorViewState?>
     field = mutableStateOf<BookPlaySourceErrorViewState?>(null)
+
+  internal val audioEffectFallback: StateFlow<Boolean>
+    get() = volumeGain.fallbackActive
+
+  private var pendingAudioEffect: AudioEffectPreference? = null
+  private var audioEffectPersistJob: Job? = null
 
   init {
     scope.launch {
@@ -519,8 +533,58 @@ class BookPlayViewModel(
   }
 
   fun onVolumeGainChanged(gain: Decibel) {
-    dialogState.value = volumeGainDialogViewState(gain)
-    player.setGain(gain)
+    val clamped = Decibel(gain.value.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
+    val currentPreference = (dialogState.value as? BookPlayDialogViewState.VolumeGainDialog)?.effectPreference
+      ?: AudioEffectPreference.Default
+    dialogState.value = volumeGainDialogViewState(clamped, currentPreference)
+    player.setGain(clamped)
+  }
+
+  fun onAudioEffectPresetSelected(preset: AudioEffectPreset) {
+    val current = dialogState.value as? BookPlayDialogViewState.VolumeGainDialog ?: return
+    val updated = current.effectPreference.withPreset(preset)
+    dialogState.value = volumeGainDialogViewState(current.gain, updated)
+    applyAudioEffect(updated)
+  }
+
+  fun onSmartLevelingChanged(enabled: Boolean) {
+    val current = dialogState.value as? BookPlayDialogViewState.VolumeGainDialog ?: return
+    val updated = current.effectPreference.copy(smartLeveling = enabled).normalized()
+    dialogState.value = volumeGainDialogViewState(current.gain, updated)
+    applyAudioEffect(updated)
+  }
+
+  fun onEqualizerBandChanged(
+    bandIndex: Int,
+    gainDb: Float,
+  ) {
+    val current = dialogState.value as? BookPlayDialogViewState.VolumeGainDialog ?: return
+    val updated = current.effectPreference.withBandGain(bandIndex, gainDb)
+    dialogState.value = volumeGainDialogViewState(current.gain, updated)
+    applyAudioEffect(updated)
+  }
+
+  fun onResetAudioEffect() {
+    val defaults = AudioEffectPreference.Default
+    dialogState.value = volumeGainDialogViewState(Decibel.Zero, defaults)
+    player.setGain(Decibel.Zero)
+    applyAudioEffect(defaults)
+  }
+
+  private fun applyAudioEffect(preference: AudioEffectPreference) {
+    val normalized = preference.normalized()
+    player.setAudioEffect(normalized)
+    pendingAudioEffect = normalized
+    if (audioEffectPersistJob?.isActive == true) return
+    audioEffectPersistJob = scope.launch {
+      // MainScope is single-threaded; coalesce rapid slider drags into one DataStore write.
+      while (true) {
+        delay(80L)
+        val latest = pendingAudioEffect ?: break
+        pendingAudioEffect = null
+        val _ = audioEffectPreferenceStore.updateData { latest }
+      }
+    }
   }
 
   fun onSkipIntroOutroIconClick() {
@@ -648,15 +712,22 @@ class BookPlayViewModel(
   fun onVolumeGainIconClick() {
     scope.launch {
       val content = currentBook()?.content ?: return@launch
-      dialogState.value = volumeGainDialogViewState(Decibel(content.gain))
+      val preference = audioEffectPreferenceStore.data.first().normalized()
+      val gain = Decibel(content.gain.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
+      dialogState.value = volumeGainDialogViewState(gain, preference)
     }
   }
 
-  private fun volumeGainDialogViewState(gain: Decibel): BookPlayDialogViewState.VolumeGainDialog {
+  private fun volumeGainDialogViewState(
+    gain: Decibel,
+    preference: AudioEffectPreference,
+  ): BookPlayDialogViewState.VolumeGainDialog {
     return BookPlayDialogViewState.VolumeGainDialog(
       gain = gain,
       maxGain = VolumeGain.MAX_GAIN,
       valueFormatted = volumeGainFormatter.format(gain),
+      effectPreference = preference,
+      usingFallback = volumeGain.fallbackActive.value,
     )
   }
 

@@ -4,6 +4,7 @@ package voice.core.playback.di
 
 import android.content.Context
 import android.net.Uri
+import androidx.datastore.core.DataStore
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -20,12 +21,15 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import voice.core.cloudDrive.CloudDriveDataSourceFactory
+import voice.core.data.audio.AudioEffectPreference
+import voice.core.data.store.AudioEffectPreferenceStore
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.Media3AudioOffloadFeatureFlagQualifier
 import voice.core.online.OnlineDataSourceFactory
@@ -105,6 +109,7 @@ interface PlaybackModule {
     durationInconsistenciesUpdater: DurationInconsistenciesUpdater,
     playbackIoPriorityUpdater: PlaybackIoPriorityUpdater,
     @Media3AudioOffloadFeatureFlagQualifier media3AudioOffloadFeatureFlag: FeatureFlag<Boolean>,
+    @AudioEffectPreferenceStore audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
     scope: CoroutineScope,
   ): Player {
     val audioAttributes = AudioAttributes.Builder()
@@ -139,6 +144,14 @@ interface PlaybackModule {
         skipIntroOutro.attachTo(player)
         player.onAudioSessionIdChanged {
           volumeGain.audioSessionId = it
+        }
+        audioEffectPreferenceStore.data
+          .map { it.normalized() }
+          .distinctUntilChanged()
+          .onEach { volumeGain.effectPreference = it }
+          .launchIn(scope)
+        scope.coroutineContext[Job]?.invokeOnCompletion {
+          volumeGain.audioSessionId = null
         }
       }
   }

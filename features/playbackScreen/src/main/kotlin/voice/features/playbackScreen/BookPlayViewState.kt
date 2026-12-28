@@ -3,6 +3,7 @@ package voice.features.playbackScreen
 import androidx.compose.runtime.Immutable
 import voice.core.data.BookId
 import voice.core.data.ChapterId
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.online.OnlinePlaybackErrorKind
 import voice.core.online.OnlineSubtitleCue
 import voice.core.playback.PlaybackMode
@@ -80,6 +81,8 @@ internal sealed interface BookPlayDialogViewState {
     val gain: Decibel,
     val valueFormatted: String,
     val maxGain: Decibel,
+    val effectPreference: AudioEffectPreference = AudioEffectPreference.Default,
+    val usingFallback: Boolean = false,
   ) : BookPlayDialogViewState
 
   data class SkipDialog(

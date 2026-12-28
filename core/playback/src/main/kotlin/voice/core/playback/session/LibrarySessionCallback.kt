@@ -219,6 +219,9 @@ class LibrarySessionCallback(
       is CustomCommand.SetGain -> {
         player.setGain(command.gain)
       }
+      is CustomCommand.SetAudioEffect -> {
+        player.setAudioEffect(command.preference)
+      }
       is CustomCommand.SetSkipIntro -> {
         player.setSkipIntro(command.skipIntroMs)
       }

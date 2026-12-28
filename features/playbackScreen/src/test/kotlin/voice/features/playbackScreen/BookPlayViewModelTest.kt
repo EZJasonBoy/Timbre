@@ -30,6 +30,8 @@ import voice.core.data.ChapterId
 import voice.core.data.KioskModeDemoData
 import voice.core.data.MarkData
 import voice.core.data.PlaybackPosition
+import voice.core.data.audio.AudioEffectPreference
+import voice.core.data.audio.AudioEffectPreset
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.featureflag.MemoryFeatureFlag
 import voice.core.online.OnlineSubtitleCue
@@ -38,6 +40,9 @@ import voice.core.playback.CurrentBookResolver
 import voice.core.playback.LivePlaybackState
 import voice.core.playback.PlaybackMode
 import voice.core.playback.PlayerController
+import voice.core.playback.misc.Decibel
+import voice.core.playback.misc.VolumeGain
+import voice.core.playback.misc.VolumeGainSetter
 import voice.core.playback.overlay
 import voice.core.playback.playstate.PlayStateManager
 import voice.core.sleeptimer.SleepTimer
@@ -61,6 +66,8 @@ class BookPlayViewModelTest {
   // scheduler so runTest does not see the suspended collector
   private val viewModelScope = TestScope(UnconfinedTestDispatcher())
   private val sleepTimerDataStore = MemoryDataStore(SleepTimerPreference.Default.copy(duration = 5.minutes))
+  private val audioEffectDataStore = MemoryDataStore(AudioEffectPreference.Default)
+  private val volumeGain = VolumeGain(VolumeGainSetter())
   private val book = book()
   private val sleepTimer = mockk<SleepTimer> {
     val stateFlow = MutableStateFlow<SleepTimerState>(SleepTimerState.Disabled)
@@ -129,6 +136,8 @@ class BookPlayViewModelTest {
     volumeGainFormatter = mockk(),
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
+    audioEffectPreferenceStore = audioEffectDataStore,
+    volumeGain = volumeGain,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(
       viewModelScope.coroutineContext,
@@ -170,6 +179,8 @@ class BookPlayViewModelTest {
     volumeGainFormatter = mockk(),
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
+    audioEffectPreferenceStore = audioEffectDataStore,
+    volumeGain = volumeGain,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(
       viewModelScope.coroutineContext,
@@ -885,6 +896,97 @@ class BookPlayViewModelTest {
     }
   }
 
+  @Test
+  fun `volume gain dialog stays closed until clicked and applies presets leveling eq and reset`() = scope.runTest {
+    val testBook = book().update { it.copy(gain = 3.5F) }
+    val effectStore = MemoryDataStore(
+      AudioEffectPreference(
+        preset = AudioEffectPreset.VOICE_CLARITY,
+        smartLeveling = true,
+        bandGainsDb = AudioEffectPreset.VOICE_CLARITY.bandGainsDb,
+      ),
+    )
+    val localPlayer = mockk<PlayerController>(relaxed = true) {
+      every { playbackModeFlow() } returns MutableStateFlow(PlaybackMode.Sequential)
+    }
+    val vm = BookPlayViewModel(
+      bookRepository = mockk {
+        coEvery { get(testBook.id) } returns testBook
+        every { flow(testBook.id) } returns MutableStateFlow(testBook)
+        every { positionFlow(testBook.id) } returns MutableStateFlow<PlaybackPosition?>(null)
+      },
+      currentBookResolver = mockk {
+        coEvery { book(testBook.id) } returns testBook
+      },
+      player = localPlayer,
+      sleepTimer = sleepTimer,
+      playStateManager = playStateManager,
+      sidecarReader = voice.core.data.TrackSidecarReader { _, _ -> voice.core.data.TrackSidecars() },
+      onlinePlaybackCatalog = mockk {
+        every { isOnlineBookId(any()) } returns false
+        every { playbackErrors } returns MutableSharedFlow()
+        coEvery { supportsChapterPaging(any()) } returns false
+      },
+      currentBookStoreId = MemoryDataStore(null),
+      navigator = mockk(),
+      bookmarkRepository = mockk(),
+      volumeGainFormatter = VolumeGainFormatter(),
+      batteryOptimization = mockk(),
+      sleepTimerPreferenceStore = sleepTimerDataStore,
+      audioEffectPreferenceStore = effectStore,
+      volumeGain = VolumeGain(VolumeGainSetter()),
+      bookId = testBook.id,
+      dispatcherProvider = DispatcherProvider(
+        viewModelScope.coroutineContext,
+        viewModelScope.coroutineContext,
+        viewModelScope.coroutineContext,
+      ),
+      experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+      kioskModeFeatureFlag = MemoryFeatureFlag(false),
+    )
+
+    // Before clicking「音量提升」, the dialog must stay unmounted and no audio effect command is sent.
+    assertEquals(null, vm.dialogState.value)
+    verify(exactly = 0) { localPlayer.setAudioEffect(any()) }
+    verify(exactly = 0) { localPlayer.setGain(any()) }
+
+    vm.onVolumeGainIconClick()
+    advanceUntilIdle()
+    val opened = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
+    assertEquals(Decibel(3.5F), opened.gain)
+    assertEquals(AudioEffectPreset.VOICE_CLARITY, opened.effectPreference.preset)
+    assertEquals(true, opened.effectPreference.smartLeveling)
+
+    vm.onAudioEffectPresetSelected(AudioEffectPreset.NIGHT_SLEEP)
+    advanceUntilIdle()
+    val afterPreset = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
+    assertEquals(AudioEffectPreset.NIGHT_SLEEP, afterPreset.effectPreference.preset)
+    assertEquals(AudioEffectPreset.NIGHT_SLEEP.bandGainsDb, afterPreset.effectPreference.bandGainsDb)
+    assertEquals(true, afterPreset.effectPreference.smartLeveling)
+
+    vm.onEqualizerBandChanged(bandIndex = 2, gainDb = 20F)
+    advanceUntilIdle()
+    val afterBand = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
+    assertEquals(AudioEffectPreset.CUSTOM, afterBand.effectPreference.preset)
+    assertEquals(AudioEffectPreference.MAX_BAND_GAIN_DB, afterBand.effectPreference.bandGainsDb[2])
+
+    vm.onSmartLevelingChanged(false)
+    vm.onVolumeGainChanged(Decibel(99F))
+    viewModelScope.advanceUntilIdle()
+    val afterGain = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
+    assertEquals(VolumeGain.MAX_GAIN, afterGain.gain)
+    assertEquals(false, effectStore.data.first().smartLeveling)
+
+    vm.onResetAudioEffect()
+    viewModelScope.advanceUntilIdle()
+    val afterReset = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
+    assertEquals(Decibel.Zero, afterReset.gain)
+    assertEquals(AudioEffectPreference.Default, afterReset.effectPreference)
+    assertEquals(AudioEffectPreference.Default, effectStore.data.first())
+    verify { localPlayer.setGain(Decibel.Zero) }
+    verify { localPlayer.setAudioEffect(AudioEffectPreference.Default) }
+  }
+
   private fun onlineViewModel(
     onlineBookId: BookId,
     resolvingBooks: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
@@ -942,6 +1044,8 @@ class BookPlayViewModelTest {
       volumeGainFormatter = mockk(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
+      audioEffectPreferenceStore = audioEffectDataStore,
+      volumeGain = volumeGain,
       bookId = onlineBookId,
       dispatcherProvider = DispatcherProvider(
         viewModelScope.coroutineContext,
@@ -989,6 +1093,8 @@ class BookPlayViewModelTest {
       volumeGainFormatter = mockk(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
+      audioEffectPreferenceStore = audioEffectDataStore,
+      volumeGain = volumeGain,
       bookId = book.id,
       dispatcherProvider = DispatcherProvider(
         viewModelScope.coroutineContext,

@@ -31,6 +31,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import voice.core.data.Book
 import voice.core.data.BookId
 import voice.core.data.ChapterId
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.repo.BookContentRepo
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.PlaybackModeStore
@@ -371,6 +372,10 @@ class PlayerController(
 
   fun setGain(gain: Decibel) = executeAfterPrepare { controller ->
     controller.sendCustomCommand(CustomCommand.SetGain(gain))
+  }
+
+  fun setAudioEffect(preference: AudioEffectPreference) = executeAfterPrepare { controller ->
+    controller.sendCustomCommand(CustomCommand.SetAudioEffect(preference))
   }
 
   fun setSkipIntro(skipIntroMs: Long) = executeAfterPrepare { controller ->

@@ -5,6 +5,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.playback.misc.Decibel
 
 @Serializable
@@ -21,6 +22,9 @@ internal sealed interface CustomCommand {
 
   @Serializable
   data class SetGain(val gain: Decibel) : CustomCommand
+
+  @Serializable
+  data class SetAudioEffect(val preference: AudioEffectPreference) : CustomCommand
 
   @Serializable
   data class SetSkipIntro(val skipIntroMs: Long) : CustomCommand

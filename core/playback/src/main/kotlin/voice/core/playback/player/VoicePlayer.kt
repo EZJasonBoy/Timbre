@@ -21,6 +21,7 @@ import voice.core.common.DispatcherProvider
 import voice.core.data.Book
 import voice.core.data.BookContent
 import voice.core.data.BookId
+import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.repo.BookRepository
 import voice.core.data.store.AutoRewindAmountStore
 import voice.core.data.store.BtSkipToChapterStore
@@ -957,6 +958,10 @@ class VoicePlayer(
         updateBook { it.copy(gain = gain.value) }
       }
     }
+  }
+
+  fun setAudioEffect(preference: AudioEffectPreference) {
+    volumeGain.effectPreference = preference
   }
 
   fun setSkipIntro(skipIntroMs: Long) {
