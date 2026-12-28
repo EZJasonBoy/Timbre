@@ -28,13 +28,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import voice.core.cloudDrive.CloudDriveDataSourceFactory
+import voice.core.data.BookId
 import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.store.AudioEffectPreferenceStore
+import voice.core.data.store.BookAudioEffectPreferenceStore
+import voice.core.data.store.CurrentBookStore
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.Media3AudioOffloadFeatureFlagQualifier
 import voice.core.online.OnlineDataSourceFactory
@@ -114,7 +118,9 @@ interface PlaybackModule {
     durationInconsistenciesUpdater: DurationInconsistenciesUpdater,
     playbackIoPriorityUpdater: PlaybackIoPriorityUpdater,
     @Media3AudioOffloadFeatureFlagQualifier media3AudioOffloadFeatureFlag: FeatureFlag<Boolean>,
+    @CurrentBookStore currentBookStoreId: DataStore<BookId?>,
     @AudioEffectPreferenceStore audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
+    @BookAudioEffectPreferenceStore bookAudioEffectPreferenceStore: DataStore<Map<String, AudioEffectPreference>>,
     scope: CoroutineScope,
   ): Player {
     val audioAttributes = AudioAttributes.Builder()
@@ -150,7 +156,13 @@ interface PlaybackModule {
         player.onAudioSessionIdChanged {
           volumeGain.audioSessionId = it
         }
-        audioEffectPreferenceStore.data
+        combine(
+          currentBookStoreId.data,
+          bookAudioEffectPreferenceStore.data,
+          audioEffectPreferenceStore.data,
+        ) { bookId, bookPreferences, fallback ->
+          bookId?.let { bookPreferences[it.value] } ?: fallback
+        }
           .map { it.normalized() }
           .distinctUntilChanged()
           .onEach { volumeGain.effectPreference = it }

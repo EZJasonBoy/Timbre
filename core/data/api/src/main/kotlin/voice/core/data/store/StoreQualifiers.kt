@@ -90,6 +90,10 @@ public annotation class PlayButtonLongPressHintStore
 @Qualifier
 public annotation class WhatsNewSeenInstallStore
 
-/** Global audio equalizer and smart leveling preferences. */
+/** Global audio equalizer and smart leveling preferences, used as the fallback default. */
 @Qualifier
 public annotation class AudioEffectPreferenceStore
+
+/** Per-book audio equalizer and smart leveling overrides keyed by book id. */
+@Qualifier
+public annotation class BookAudioEffectPreferenceStore

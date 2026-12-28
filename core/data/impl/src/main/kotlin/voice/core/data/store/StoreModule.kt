@@ -158,6 +158,17 @@ public interface StoreModule {
 
   @Provides
   @SingleIn(AppScope::class)
+  @BookAudioEffectPreferenceStore
+  private fun bookAudioEffectPreference(factory: VoiceDataStoreFactory): DataStore<Map<String, AudioEffectPreference>> {
+    return factory.create(
+      serializer = MapSerializer(String.serializer(), AudioEffectPreference.serializer()),
+      fileName = "bookAudioEffectPreferences",
+      defaultValue = emptyMap(),
+    )
+  }
+
+  @Provides
+  @SingleIn(AppScope::class)
   @GridModeStore
   private fun gridMode(
     factory: VoiceDataStoreFactory,

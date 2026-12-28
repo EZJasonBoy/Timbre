@@ -53,6 +53,7 @@ import voice.features.sleepTimer.SleepTimerViewState
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -137,6 +138,7 @@ class BookPlayViewModelTest {
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
     audioEffectPreferenceStore = audioEffectDataStore,
+    bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
     volumeGain = volumeGain,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(
@@ -180,6 +182,7 @@ class BookPlayViewModelTest {
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
     audioEffectPreferenceStore = audioEffectDataStore,
+    bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
     volumeGain = volumeGain,
     bookId = book.id,
     dispatcherProvider = DispatcherProvider(
@@ -906,6 +909,7 @@ class BookPlayViewModelTest {
         bandGainsDb = AudioEffectPreset.VOICE_CLARITY.bandGainsDb,
       ),
     )
+    val bookEffectStore = MemoryDataStore<Map<String, AudioEffectPreference>>(emptyMap())
     val localPlayer = mockk<PlayerController>(relaxed = true) {
       every { playbackModeFlow() } returns MutableStateFlow(PlaybackMode.Sequential)
     }
@@ -934,6 +938,7 @@ class BookPlayViewModelTest {
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
       audioEffectPreferenceStore = effectStore,
+      bookAudioEffectPreferenceStore = bookEffectStore,
       volumeGain = VolumeGain(VolumeGainSetter()),
       bookId = testBook.id,
       dispatcherProvider = DispatcherProvider(
@@ -975,16 +980,89 @@ class BookPlayViewModelTest {
     viewModelScope.advanceUntilIdle()
     val afterGain = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
     assertEquals(VolumeGain.MAX_GAIN, afterGain.gain)
-    assertEquals(false, effectStore.data.first().smartLeveling)
+    val savedAfterGain = bookEffectStore.data.first().getValue(testBook.id.value)
+    assertEquals(false, savedAfterGain.smartLeveling)
+    assertEquals(true, effectStore.data.first().smartLeveling)
 
     vm.onResetAudioEffect()
     viewModelScope.advanceUntilIdle()
     val afterReset = assertIs<BookPlayDialogViewState.VolumeGainDialog>(vm.dialogState.value)
     assertEquals(Decibel.Zero, afterReset.gain)
     assertEquals(AudioEffectPreference.Default, afterReset.effectPreference)
-    assertEquals(AudioEffectPreference.Default, effectStore.data.first())
+    assertEquals(AudioEffectPreference.Default, bookEffectStore.data.first().getValue(testBook.id.value))
     verify { localPlayer.setGain(Decibel.Zero) }
     verify { localPlayer.setAudioEffect(AudioEffectPreference.Default) }
+  }
+
+  @Test
+  fun `audio effect preference is stored per book and does not leak to another`() = scope.runTest {
+    val sharedBookEffects = MemoryDataStore<Map<String, AudioEffectPreference>>(emptyMap())
+    val globalEffects = MemoryDataStore(AudioEffectPreference.Default)
+    val firstBook = book().update { it.copy(id = BookId("book-first")) }
+    val secondBook = book().update { it.copy(id = BookId("book-second")) }
+
+    fun viewModelForBook(target: Book): BookPlayViewModel {
+      val localPlayer = mockk<PlayerController>(relaxed = true) {
+        every { playbackModeFlow() } returns MutableStateFlow(PlaybackMode.Sequential)
+      }
+      return BookPlayViewModel(
+        bookRepository = mockk {
+          coEvery { get(target.id) } returns target
+          every { flow(target.id) } returns MutableStateFlow(target)
+          every { positionFlow(target.id) } returns MutableStateFlow<PlaybackPosition?>(null)
+        },
+        currentBookResolver = mockk { coEvery { book(target.id) } returns target },
+        player = localPlayer,
+        sleepTimer = sleepTimer,
+        playStateManager = playStateManager,
+        sidecarReader = voice.core.data.TrackSidecarReader { _, _ -> voice.core.data.TrackSidecars() },
+        onlinePlaybackCatalog = mockk {
+          every { isOnlineBookId(any()) } returns false
+          every { playbackErrors } returns MutableSharedFlow()
+          coEvery { supportsChapterPaging(any()) } returns false
+        },
+        currentBookStoreId = MemoryDataStore(null),
+        navigator = mockk(),
+        bookmarkRepository = mockk(),
+        volumeGainFormatter = VolumeGainFormatter(),
+        batteryOptimization = mockk(),
+        sleepTimerPreferenceStore = sleepTimerDataStore,
+        audioEffectPreferenceStore = globalEffects,
+        bookAudioEffectPreferenceStore = sharedBookEffects,
+        volumeGain = VolumeGain(VolumeGainSetter()),
+        bookId = target.id,
+        dispatcherProvider = DispatcherProvider(
+          viewModelScope.coroutineContext,
+          viewModelScope.coroutineContext,
+          viewModelScope.coroutineContext,
+        ),
+        experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
+        kioskModeFeatureFlag = MemoryFeatureFlag(false),
+      )
+    }
+
+    val firstVm = viewModelForBook(firstBook)
+    val secondVm = viewModelForBook(secondBook)
+
+    firstVm.onVolumeGainIconClick()
+    viewModelScope.advanceUntilIdle()
+    firstVm.onAudioEffectPresetSelected(AudioEffectPreset.NIGHT_SLEEP)
+    viewModelScope.advanceUntilIdle()
+
+    secondVm.onVolumeGainIconClick()
+    viewModelScope.advanceUntilIdle()
+    val secondOpened = assertIs<BookPlayDialogViewState.VolumeGainDialog>(secondVm.dialogState.value)
+    assertEquals(AudioEffectPreset.ORIGINAL, secondOpened.effectPreference.preset)
+
+    firstVm.onVolumeGainIconClick()
+    viewModelScope.advanceUntilIdle()
+    val firstOpened = assertIs<BookPlayDialogViewState.VolumeGainDialog>(firstVm.dialogState.value)
+    assertEquals(AudioEffectPreset.NIGHT_SLEEP, firstOpened.effectPreference.preset)
+    assertEquals(
+      AudioEffectPreset.NIGHT_SLEEP,
+      sharedBookEffects.data.first().getValue(firstBook.id.value).preset,
+    )
+    assertFalse(secondBook.id.value in sharedBookEffects.data.first().keys)
   }
 
   private fun onlineViewModel(
@@ -1045,6 +1123,7 @@ class BookPlayViewModelTest {
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
       audioEffectPreferenceStore = audioEffectDataStore,
+      bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
       volumeGain = volumeGain,
       bookId = onlineBookId,
       dispatcherProvider = DispatcherProvider(
@@ -1094,6 +1173,7 @@ class BookPlayViewModelTest {
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
       audioEffectPreferenceStore = audioEffectDataStore,
+      bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
       volumeGain = volumeGain,
       bookId = book.id,
       dispatcherProvider = DispatcherProvider(

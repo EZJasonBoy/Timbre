@@ -452,6 +452,7 @@ class PlayerUiViewModelRegressionTest {
       dispatcherProvider = DispatcherProvider(context, context, context),
       sleepTimerPreferenceStore = MemoryDataStore(SleepTimerPreference.Default),
       audioEffectPreferenceStore = MemoryDataStore(AudioEffectPreference.Default),
+      bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
       volumeGain = VolumeGain(VolumeGainSetter()),
       experimentalPlaybackPersistenceFeatureFlag = flag,
       kioskModeFeatureFlag = MemoryFeatureFlag(false),

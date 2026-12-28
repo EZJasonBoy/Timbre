@@ -40,6 +40,7 @@ import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
 import voice.core.data.store.AudioEffectPreferenceStore
+import voice.core.data.store.BookAudioEffectPreferenceStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SleepTimerPreferenceStore
 import voice.core.featureflag.ExperimentalPlaybackPersistenceQualifier
@@ -93,6 +94,8 @@ class BookPlayViewModel(
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
   @AudioEffectPreferenceStore
   private val audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
+  @BookAudioEffectPreferenceStore
+  private val bookAudioEffectPreferenceStore: DataStore<Map<String, AudioEffectPreference>>,
   private val volumeGain: VolumeGain,
   @ExperimentalPlaybackPersistenceQualifier
   private val experimentalPlaybackPersistenceFeatureFlag: FeatureFlag<Boolean>,
@@ -583,9 +586,16 @@ class BookPlayViewModel(
         delay(80L)
         val latest = pendingAudioEffect ?: break
         pendingAudioEffect = null
-        val _ = audioEffectPreferenceStore.updateData { latest }
+        val _ = bookAudioEffectPreferenceStore.updateData { current ->
+          current + (bookId.value to latest)
+        }
       }
     }
+  }
+
+  private suspend fun effectiveAudioEffectPreference(): AudioEffectPreference {
+    val overridden = bookAudioEffectPreferenceStore.data.first()[bookId.value]
+    return (overridden ?: audioEffectPreferenceStore.data.first()).normalized()
   }
 
   fun onSkipIntroOutroIconClick() {
@@ -713,7 +723,7 @@ class BookPlayViewModel(
   fun onVolumeGainIconClick() {
     scope.launch {
       val content = currentBook()?.content ?: return@launch
-      val preference = audioEffectPreferenceStore.data.first().normalized()
+      val preference = effectiveAudioEffectPreference()
       val gain = Decibel(content.gain.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
       dialogState.value = volumeGainDialogViewState(gain, preference)
     }
