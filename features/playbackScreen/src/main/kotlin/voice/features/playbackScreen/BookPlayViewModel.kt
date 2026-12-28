@@ -39,7 +39,6 @@ import voice.core.data.markForPosition
 import voice.core.data.repo.BookRepository
 import voice.core.data.repo.BookmarkRepo
 import voice.core.data.sleeptimer.SleepTimerPreference
-import voice.core.data.store.AudioEffectPreferenceStore
 import voice.core.data.store.BookAudioEffectPreferenceStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.data.store.SleepTimerPreferenceStore
@@ -92,8 +91,6 @@ class BookPlayViewModel(
   private val sidecarReader: TrackSidecarReader,
   @SleepTimerPreferenceStore
   private val sleepTimerPreferenceStore: DataStore<SleepTimerPreference>,
-  @AudioEffectPreferenceStore
-  private val audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
   @BookAudioEffectPreferenceStore
   private val bookAudioEffectPreferenceStore: DataStore<Map<String, AudioEffectPreference>>,
   private val volumeGain: VolumeGain,
@@ -594,8 +591,8 @@ class BookPlayViewModel(
   }
 
   private suspend fun effectiveAudioEffectPreference(): AudioEffectPreference {
-    val overridden = bookAudioEffectPreferenceStore.data.first()[bookId.value]
-    return (overridden ?: audioEffectPreferenceStore.data.first()).normalized()
+    return bookAudioEffectPreferenceStore.data.first()[bookId.value]?.normalized()
+      ?: AudioEffectPreference.Default
   }
 
   fun onSkipIntroOutroIconClick() {

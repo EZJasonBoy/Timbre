@@ -67,7 +67,6 @@ class BookPlayViewModelTest {
   // scheduler so runTest does not see the suspended collector
   private val viewModelScope = TestScope(UnconfinedTestDispatcher())
   private val sleepTimerDataStore = MemoryDataStore(SleepTimerPreference.Default.copy(duration = 5.minutes))
-  private val audioEffectDataStore = MemoryDataStore(AudioEffectPreference.Default)
   private val volumeGain = VolumeGain(VolumeGainSetter())
   private val book = book()
   private val sleepTimer = mockk<SleepTimer> {
@@ -137,7 +136,6 @@ class BookPlayViewModelTest {
     volumeGainFormatter = mockk(),
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
-    audioEffectPreferenceStore = audioEffectDataStore,
     bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
     volumeGain = volumeGain,
     bookId = book.id,
@@ -181,7 +179,6 @@ class BookPlayViewModelTest {
     volumeGainFormatter = mockk(),
     batteryOptimization = mockk(),
     sleepTimerPreferenceStore = sleepTimerDataStore,
-    audioEffectPreferenceStore = audioEffectDataStore,
     bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
     volumeGain = volumeGain,
     bookId = book.id,
@@ -902,13 +899,6 @@ class BookPlayViewModelTest {
   @Test
   fun `volume gain dialog stays closed until clicked and applies presets leveling eq and reset`() = scope.runTest {
     val testBook = book().update { it.copy(gain = 3.5F) }
-    val effectStore = MemoryDataStore(
-      AudioEffectPreference(
-        preset = AudioEffectPreset.VOICE_CLARITY,
-        smartLeveling = true,
-        bandGainsDb = AudioEffectPreset.VOICE_CLARITY.bandGainsDb,
-      ),
-    )
     val bookEffectStore = MemoryDataStore<Map<String, AudioEffectPreference>>(emptyMap())
     val localPlayer = mockk<PlayerController>(relaxed = true) {
       every { playbackModeFlow() } returns MutableStateFlow(PlaybackMode.Sequential)
@@ -937,7 +927,6 @@ class BookPlayViewModelTest {
       volumeGainFormatter = VolumeGainFormatter(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
-      audioEffectPreferenceStore = effectStore,
       bookAudioEffectPreferenceStore = bookEffectStore,
       volumeGain = VolumeGain(VolumeGainSetter()),
       bookId = testBook.id,
@@ -949,6 +938,16 @@ class BookPlayViewModelTest {
       experimentalPlaybackPersistenceFeatureFlag = MemoryFeatureFlag(false),
       kioskModeFeatureFlag = MemoryFeatureFlag(false),
     )
+
+    bookEffectStore.updateData {
+      mapOf(
+        testBook.id.value to AudioEffectPreference(
+          preset = AudioEffectPreset.VOICE_CLARITY,
+          smartLeveling = true,
+          bandGainsDb = AudioEffectPreset.VOICE_CLARITY.bandGainsDb,
+        ),
+      )
+    }
 
     // Before clicking「音量提升」, the dialog must stay unmounted and no audio effect command is sent.
     assertEquals(null, vm.dialogState.value)
@@ -982,7 +981,6 @@ class BookPlayViewModelTest {
     assertEquals(VolumeGain.MAX_GAIN, afterGain.gain)
     val savedAfterGain = bookEffectStore.data.first().getValue(testBook.id.value)
     assertEquals(false, savedAfterGain.smartLeveling)
-    assertEquals(true, effectStore.data.first().smartLeveling)
 
     vm.onResetAudioEffect()
     viewModelScope.advanceUntilIdle()
@@ -997,7 +995,6 @@ class BookPlayViewModelTest {
   @Test
   fun `audio effect preference is stored per book and does not leak to another`() = scope.runTest {
     val sharedBookEffects = MemoryDataStore<Map<String, AudioEffectPreference>>(emptyMap())
-    val globalEffects = MemoryDataStore(AudioEffectPreference.Default)
     val firstBook = book().update { it.copy(id = BookId("book-first")) }
     val secondBook = book().update { it.copy(id = BookId("book-second")) }
 
@@ -1027,7 +1024,6 @@ class BookPlayViewModelTest {
         volumeGainFormatter = VolumeGainFormatter(),
         batteryOptimization = mockk(),
         sleepTimerPreferenceStore = sleepTimerDataStore,
-        audioEffectPreferenceStore = globalEffects,
         bookAudioEffectPreferenceStore = sharedBookEffects,
         volumeGain = VolumeGain(VolumeGainSetter()),
         bookId = target.id,
@@ -1122,7 +1118,6 @@ class BookPlayViewModelTest {
       volumeGainFormatter = mockk(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
-      audioEffectPreferenceStore = audioEffectDataStore,
       bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
       volumeGain = volumeGain,
       bookId = onlineBookId,
@@ -1172,7 +1167,6 @@ class BookPlayViewModelTest {
       volumeGainFormatter = mockk(),
       batteryOptimization = mockk(),
       sleepTimerPreferenceStore = sleepTimerDataStore,
-      audioEffectPreferenceStore = audioEffectDataStore,
       bookAudioEffectPreferenceStore = MemoryDataStore(emptyMap()),
       volumeGain = volumeGain,
       bookId = book.id,

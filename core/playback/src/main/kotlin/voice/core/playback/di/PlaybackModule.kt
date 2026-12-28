@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.onEach
 import voice.core.cloudDrive.CloudDriveDataSourceFactory
 import voice.core.data.BookId
 import voice.core.data.audio.AudioEffectPreference
-import voice.core.data.store.AudioEffectPreferenceStore
 import voice.core.data.store.BookAudioEffectPreferenceStore
 import voice.core.data.store.CurrentBookStore
 import voice.core.featureflag.FeatureFlag
@@ -119,7 +118,6 @@ interface PlaybackModule {
     playbackIoPriorityUpdater: PlaybackIoPriorityUpdater,
     @Media3AudioOffloadFeatureFlagQualifier media3AudioOffloadFeatureFlag: FeatureFlag<Boolean>,
     @CurrentBookStore currentBookStoreId: DataStore<BookId?>,
-    @AudioEffectPreferenceStore audioEffectPreferenceStore: DataStore<AudioEffectPreference>,
     @BookAudioEffectPreferenceStore bookAudioEffectPreferenceStore: DataStore<Map<String, AudioEffectPreference>>,
     scope: CoroutineScope,
   ): Player {
@@ -159,9 +157,8 @@ interface PlaybackModule {
         combine(
           currentBookStoreId.data,
           bookAudioEffectPreferenceStore.data,
-          audioEffectPreferenceStore.data,
-        ) { bookId, bookPreferences, fallback ->
-          bookId?.let { bookPreferences[it.value] } ?: fallback
+        ) { bookId, bookPreferences ->
+          bookId?.let { bookPreferences[it.value] } ?: AudioEffectPreference.Default
         }
           .map { it.normalized() }
           .distinctUntilChanged()
