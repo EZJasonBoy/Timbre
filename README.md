@@ -10,7 +10,7 @@
 
 [![version](https://img.shields.io/github/v/release/kxdebug/Timbre?style=flat-square&label=version&color=1d3a7a)](https://github.com/kxdebug/Timbre/releases/latest) [![license](https://img.shields.io/badge/license-GPL--3.0-1d3a7a?style=flat-square)](LICENSE.md) [![android](https://img.shields.io/badge/Android-9%2B-1d3a7a?style=flat-square)](https://kxdebug.github.io/Timbre/#download) [![downloads](https://img.shields.io/github/downloads/kxdebug/Timbre/total?style=flat-square&label=downloads&color=1d3a7a)](https://github.com/kxdebug/Timbre/releases) [![stars](https://img.shields.io/github/stars/kxdebug/Timbre?style=flat-square&label=stars&color=1d3a7a)](https://github.com/kxdebug/Timbre/stargazers)
 
-<sub>本地书 · WebDAV / NAS · 夸克 / 百度 / 天翼网盘 · 播客 / RSS · 音乐 / 电台与 .jdr 接口源 · 接口源登录 · 单集收藏 · 发现页　|　Android 9+ / iOS · GPL-3.0 · 简体中文 · 免费无内购</sub>
+<sub>本地书 · WebDAV / NAS · 夸克 / 百度 / 天翼网盘 · 播客 / RSS · 音乐 / 电台与 .jdr 接口源 · 接口源登录 · 单集收藏 · 音量与音效 · 发现页　|　Android 9+ / iOS · GPL-3.0 · 简体中文 · 免费无内购</sub>
 
 </div>
 
@@ -18,7 +18,7 @@
 
 ## 提莫听书是什么
 
-提莫听书（Timbre）是一款为中文听书场景做的听书 App / 有声书播放器，覆盖 Android 与 iOS 双端，自由开源、免费、无内购。它按「一口气听几小时」设计：上千集、单本上千小时的长音频，扫描、切章、进度都不掉链子；息屏、锁屏、切后台照样连续播放，不会被系统掐断。手机上下载好的 MP3、M4B、FLAC 直接导入，NAS 和网盘上的有声书通过目录入口挂进书架，也可以导入 `.jdr` 接口源（有声书、音乐与直播电台）或订阅播客 / RSS。Timbre 5.2 支持书架文件夹、拖拽与批量整理，也支持接口源登录、收藏单集到文件夹和多种播放模式；不同来源的内容共用一个书架和各自的收听进度。不知道听什么的时候，往左滑一下书架就是发现页。
+提莫听书（Timbre）是一款为中文听书场景做的听书 App / 有声书播放器，覆盖 Android 与 iOS 双端，自由开源、免费、无内购。它按「一口气听几小时」设计：上千集、单本上千小时的长音频，扫描、切章、进度都不掉链子；息屏、锁屏、切后台照样连续播放，不会被系统掐断。手机上下载好的 MP3、M4B、FLAC 直接导入，NAS 和网盘上的有声书通过目录入口挂进书架，也可以导入 `.jdr` 接口源（有声书、音乐与直播电台）或订阅播客 / RSS。Timbre 5.2.3 支持书架文件夹、拖拽与批量整理，也支持接口源登录、收藏单集到文件夹、多种播放模式，以及播放页的 5 段调音台与响度平衡；不同来源的内容共用一个书架和各自的收听进度。不知道听什么的时候，往左滑一下书架就是发现页。
 
 书库、播放进度、书签和缓存默认留在本机；开启 WebDAV 备份后，所选数据会写入你自己的服务器。无需 Timbre 账号；网盘、WebDAV、接口源和播客服务是否需要登录，取决于你使用的服务。
 
@@ -30,7 +30,7 @@
 | 播客 / RSS | 搜索或订阅 RSS / Atom，可导入 OPML | 播客节目与持续更新的订阅 |
 | 在线书源 / `.jdr` | 导入接口源包，搜索、追更和播放 | 想听的书不在自己的设备上 |
 
-[5.2 功能介绍](https://kxdebug.github.io/Timbre/#sources) · [5.2 详细使用指南](https://kxdebug.github.io/Timbre/#guide) · [5.2 更新记录](https://kxdebug.github.io/Timbre/#changes) · [常见问题](https://kxdebug.github.io/Timbre/#faq) · [下载安装](https://kxdebug.github.io/Timbre/#download) · [接口源直链](https://cdn.jsdelivr.net/gh/kxdebug/Timbre@main/samples/Timbre.jdr) · [接口制作](samples/README.md)
+[5.2.3 功能介绍](https://kxdebug.github.io/Timbre/#sources) · [5.2.3 详细使用指南](https://kxdebug.github.io/Timbre/#guide) · [5.2.3 更新记录](https://kxdebug.github.io/Timbre/#changes) · [常见问题](https://kxdebug.github.io/Timbre/#faq) · [下载安装](https://kxdebug.github.io/Timbre/#download) · [接口源直链](https://cdn.jsdelivr.net/gh/kxdebug/Timbre@main/samples/Timbre.jdr) · [接口制作](samples/README.md)
 
 ## 长音频稳定性与息屏播放
 
@@ -43,9 +43,11 @@
 
 ## 为长音频做的播放细节
 
-**断点续播精确到秒**：每本书、每一集的位置都记得；暂停时自动回退几秒，接上刚才那半句话。倍速 0.5–3.5x、跳过静音、音量增益、章节导航、书签都在播放页里；蓝牙耳机、Android Auto、桌面小部件可以直接切集，通知栏在设置里打开后也能切。
+**断点续播精确到秒**：每本书、每一集的位置都记得；暂停时自动回退几秒，接上刚才那半句话。倍速 0.5–3.5x、跳过静音、音量增益与 5 段音效、章节导航、书签都在播放页里；蓝牙耳机、Android Auto、桌面小部件可以直接切集，通知栏在设置里打开后也能切。
 
 **跳过片头片尾**：每本书单独设置。片头每集只跳一次，不会和暂停回退打架；暂停在片尾不会被强行切走；最后一集照常播完。这些细节是听了几百集之后才补上的。
+
+**音量与音效**：播放页的「音量提升」升级为 5 段调音台，60 Hz–12 kHz 五条推子可拖动、双击归零，音量最高提升 12 dB；内置标准、清晰旁白、广播剧、电台醇厚、晚安柔听、通勤抗噪、低音下潜、清亮通透、空间感、复古磁带与自定义 11 种音色。「响度平衡」独立于预设，自动压住忽大忽小的段落；设备不支持均衡器时自动回退为基础音量提升。音量增益按书记住，音效设置全局生效。
 
 **睡眠定时器**：支持固定时长、自定义分钟数或章节结束时停止，也能设在某个时间段开始播放时自动开启。定时长模式支持结束前淡出和摇动续时；自定义时长可以直接输入分钟数，下次打开还记得上次填写的值。
 
@@ -80,7 +82,7 @@
 
 ## 远程书库：网盘、WebDAV / NAS
 
-**网盘目录**：支持夸克网盘、百度网盘和天翼云盘。在对应服务的官方网页完成登录，再把音频目录添加到书架；打开目录后点音频进入播放器，按需在线收听。每种网盘当前使用一个活跃账号，网盘目录需要联网，不提供在线书的整章离线缓存。
+**网盘目录**：支持夸克网盘、百度网盘和天翼云盘。在对应服务的官方网页完成登录，再把音频目录添加到书架；打开目录后点音频进入播放器，按需在线收听。每种网盘当前使用一个活跃账号，网盘目录需要联网，不提供在线书的整章离线缓存。网盘播放共享连接池，遇到陈旧连接会自动重试；播放链接过期（401/403/404/410）会自动刷新后继续。
 
 **WebDAV / NAS**：支持 HTTP / HTTPS 与 Basic、Digest 认证，可以先「测试连接」再保存服务器。自 5.0 起采用目录入口流程：浏览到有声书目录后添加入口，回到书架逐层打开，点音频后生成当前文件夹的书目，再到播放器按播放；不会预先递归扫描整个远程库，播放体验取决于网络和服务器是否支持 Range 请求。
 
@@ -122,7 +124,7 @@ https://cdn.jsdelivr.net/gh/kxdebug/Timbre@main/samples/Timbre.jdr
 
 Android 端到 [GitHub Releases](https://github.com/kxdebug/Timbre/releases/latest) 下载最新签名 APK，Android 9（API 28）及以上直接安装，不需要应用商店。当前正式 Android 版本由 Release 实际资产为准；新旧版本同一签名，覆盖安装会保留书库、进度与设置。应用启动后会静默检查更新，只提示、不自动下载。
 
-iOS 端请查看具体 Release 是否提供文件名含 `unsigned` 的 IPA；若有，需要自行签名后安装。iOS 版独立发版，版本号和功能可能落后于 Android，本页 5.2 功能说明以 Android 版为准。
+iOS 端请查看具体 Release 是否提供文件名含 `unsigned` 的 IPA；若有，需要自行签名后安装。iOS 版独立发版，版本号和功能可能落后于 Android，本页 5.2.3 功能说明以 Android 版为准。
 
 [下载 Android 最新版 APK](https://github.com/kxdebug/Timbre/releases/latest) · [全部版本](https://github.com/kxdebug/Timbre/releases) · [安装说明](https://kxdebug.github.io/Timbre/#download)
 
@@ -139,6 +141,8 @@ iOS 端请查看具体 Release 是否提供文件名含 `unsigned` 的 IPA；若
 **在线书会偷偷用流量预下载吗？** 自动预缓存默认允许移动数据（可在播放器设置里开启「仅 Wi-Fi 自动缓存」）；用移动数据手动缓存时，也会先弹窗问你是否继续。HLS / m3u8、网盘和 WebDAV 目录不提供整章缓存。
 
 **通知栏能直接切上一集 / 下一集吗？** 能。在「偏好设置 → 播放器设置」最底部打开「通知栏上一集/下一集切换章节」；默认关闭，通知栏保持快退 / 快进。
+
+**音量提升和均衡器在哪里调？** 播放页点「音量提升」打开「音量提升与音效」：5 条推子对应 60 Hz–12 kHz，双击归零，音量最高提升 12 dB；上方可选 11 种音色，并单独开启「响度平衡」。设备不支持均衡器时会自动回退为基础音量提升。
 
 **每日推荐、飙升榜更新章节后还是旧列表？** 长按在线书点「更新章节」，选择「音乐源更新」会用最新列表替换现有章节；「听书源更新」保留原有章节和进度，不替换列表。
 
@@ -195,7 +199,7 @@ Debug 包可直接安装（Android 端）。Release 签名、包名覆盖与提�
 
 ---
 
-Timbre (提莫听书) is a free, open-source audiobook player for Android and iOS: local MP3 / M4B / FLAC files, WebDAV / NAS and personal cloud-drive libraries, custom `.jdr` interface sources, and podcast / RSS subscriptions in one shelf. Timbre 5.2 for Android adds music and live-radio extension sources, in-app source login, saving single episodes to local or WebDAV folders, playback modes, and smarter chapter refresh for daily picks, charts and playlists. Built for long listens — thousands of chapters, uninterrupted playback with the screen off, second-accurate resume. No Timbre account, no ads, no tracking. [Releases](https://github.com/kxdebug/Timbre/releases/latest).
+Timbre (提莫听书) is a free, open-source audiobook player for Android and iOS: local MP3 / M4B / FLAC files, WebDAV / NAS and personal cloud-drive libraries, custom `.jdr` interface sources, and podcast / RSS subscriptions in one shelf. Timbre 5.2.3 for Android adds a 5-band equalizer console with 11 sound profiles and loudness leveling (volume boost up to 12 dB), steadier cloud-drive playback with automatic stale-connection retry and expired-link refresh, plus fixes for cookies, extension lifecycle and WebDAV messages. It builds on 5.2's music and live-radio extension sources, in-app source login, saving single episodes to local or WebDAV folders, playback modes, and smarter chapter refresh for daily picks, charts and playlists. Built for long listens — thousands of chapters, uninterrupted playback with the screen off, second-accurate resume. No Timbre account, no ads, no tracking. [Releases](https://github.com/kxdebug/Timbre/releases/latest).
 
 <!-- filler-pr-95 -->
 
