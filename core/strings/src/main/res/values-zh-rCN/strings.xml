@@ -114,6 +114,7 @@
     <string name="playback.audio_effect.smart_leveling">响度平衡</string>
     <string name="playback.audio_effect.smart_leveling_on">已开启 · 独立于预设</string>
     <string name="playback.audio_effect.smart_leveling_off">未开启 · 保持原动态</string>
+    <string name="playback.audio_effect.smart_leveling_unsupported">当前输出不支持</string>
     <string name="playback.audio_effect.eq_title">5 段调音推子</string>
     <string name="playback.audio_effect.eq_double_tap_hint">双击推子归零</string>
     <string name="playback.audio_effect.legacy_eq_notice">已自动切换为兼容均衡器模式，当前设备暂不支持响度平衡</string>

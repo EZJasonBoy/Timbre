@@ -159,6 +159,14 @@ class VolumeGain(private val volumeGainSetter: VolumeGainSetter) {
   }
   var audioSessionId: Int? by Delegates.observable(null) { _, _, _ -> updateAudioEffects() }
 
+  /** Output devices changed (wired / Bluetooth / speaker): retry tiers for the current session. */
+  fun onAudioRouteChanged() {
+    val sessionId = audioSessionId ?: return
+    if (sessionId <= 0) return
+    volumeGainSetter.reset()
+    updateAudioEffects()
+  }
+
   private fun updateAudioEffects() {
     Logger.v("updateAudioEffects(audioSessionId=$audioSessionId, gain=$gain, preset=${effectPreference.preset})")
     val sessionId = audioSessionId

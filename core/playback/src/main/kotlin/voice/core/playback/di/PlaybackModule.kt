@@ -3,7 +3,12 @@
 package voice.core.playback.di
 
 import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -150,7 +155,19 @@ interface PlaybackModule {
           .distinctUntilChanged()
           .onEach { volumeGain.effectPreference = it }
           .launchIn(scope)
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val audioDeviceCallback = object : AudioDeviceCallback() {
+          override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            volumeGain.onAudioRouteChanged()
+          }
+
+          override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            volumeGain.onAudioRouteChanged()
+          }
+        }
+        audioManager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
         scope.coroutineContext[Job]?.invokeOnCompletion {
+          audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
           volumeGain.audioSessionId = null
         }
       }

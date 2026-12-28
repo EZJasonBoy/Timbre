@@ -143,6 +143,7 @@ internal fun VolumeGainDialog(
         PresetPillStrip(
           selectedPreset = preference.preset,
           customBandGainsDb = preference.bandGainsDb,
+          enabled = eqEnabled,
           onPresetSelect = viewModel::onAudioEffectPresetSelected,
         )
 

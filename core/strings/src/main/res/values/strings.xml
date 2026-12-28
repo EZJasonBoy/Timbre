@@ -196,6 +196,7 @@
     <string name="playback.audio_effect.smart_leveling">Loudness leveling</string>
     <string name="playback.audio_effect.smart_leveling_on">On · independent</string>
     <string name="playback.audio_effect.smart_leveling_off">Off · original dynamics</string>
+    <string name="playback.audio_effect.smart_leveling_unsupported">Not supported on this output</string>
     <string name="playback.audio_effect.eq_title">5-band console</string>
     <string name="playback.audio_effect.eq_double_tap_hint">Double-tap band to zero</string>
     <string name="playback.audio_effect.legacy_eq_notice">Using compatible equalizer mode; loudness leveling is unavailable on this output.</string>

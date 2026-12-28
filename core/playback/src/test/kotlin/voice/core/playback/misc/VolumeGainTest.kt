@@ -223,6 +223,32 @@ class VolumeGainTest {
   }
 
   @Test
+  fun `route change clears exhausted session and retries tiers`() {
+    var dpAvailable = false
+    var dpAttempts = 0
+    val factory = object : AudioEffectBackendFactory {
+      override fun createDynamicsProcessing(audioSession: Int): AudioEffectBackend? {
+        dpAttempts++
+        return if (dpAvailable) FakeBackend(tier = AudioEffectTier.FULL) else null
+      }
+
+      override fun createLegacyEqualizer(audioSession: Int): AudioEffectBackend? = null
+      override fun createLoudnessEnhancer(audioSession: Int): AudioEffectBackend? = null
+    }
+    val volumeGain = VolumeGain(VolumeGainSetter(factory))
+
+    volumeGain.audioSessionId = 51
+    volumeGain.gain = Decibel(3F)
+    assertEquals(AudioEffectTier.GAIN_ONLY, volumeGain.activeTier.value)
+    assertEquals(1, dpAttempts)
+
+    dpAvailable = true
+    volumeGain.onAudioRouteChanged()
+    assertEquals(AudioEffectTier.FULL, volumeGain.activeTier.value)
+    assertEquals(2, dpAttempts)
+  }
+
+  @Test
   fun `eq cutoff edges and preference normalization clamp invalid values`() {
     val edges = AudioEffectDynamicsConfig.eqCutoffFrequenciesHz
     assertEquals(5, edges.size)

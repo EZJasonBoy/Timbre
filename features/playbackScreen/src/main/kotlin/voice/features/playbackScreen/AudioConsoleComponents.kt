@@ -428,10 +428,10 @@ internal fun SmartLevelingConsoleCard(
         )
         Text(
           text = stringResource(
-            if (active) {
-              StringsR.string.playback_audio_effect_smart_leveling_on
-            } else {
-              StringsR.string.playback_audio_effect_smart_leveling_off
+            when {
+              !supported -> StringsR.string.playback_audio_effect_smart_leveling_unsupported
+              active -> StringsR.string.playback_audio_effect_smart_leveling_on
+              else -> StringsR.string.playback_audio_effect_smart_leveling_off
             },
           ),
           style = MaterialTheme.typography.labelSmall,
@@ -457,6 +457,7 @@ internal fun SmartLevelingConsoleCard(
 internal fun PresetPillStrip(
   selectedPreset: AudioEffectPreset,
   customBandGainsDb: List<Float>,
+  enabled: Boolean = true,
   onPresetSelect: (AudioEffectPreset) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -473,6 +474,7 @@ internal fun PresetPillStrip(
     ) {
       items(AudioEffectPreset.entries, key = { it.name }) { preset ->
         val selected = preset == selectedPreset
+        val highlighted = selected && enabled
         val previewGains = if (preset == AudioEffectPreset.CUSTOM && selected) {
           customBandGainsDb
         } else {
@@ -480,9 +482,14 @@ internal fun PresetPillStrip(
         }
         Surface(
           shape = CircleShape,
-          color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-          contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-          border = if (selected) BorderStroke(1.dp, colors.primary) else null,
+          color = if (highlighted) colors.primaryContainer else colors.surfaceContainerHigh,
+          contentColor = if (highlighted) {
+            colors.onPrimaryContainer
+          } else {
+            colors.onSurfaceVariant.copy(alpha = if (enabled) 1F else 0.45F)
+          },
+          border = if (highlighted) BorderStroke(1.dp, colors.primary) else null,
+          enabled = enabled,
           onClick = { onPresetSelect(preset) },
         ) {
           Row(
@@ -492,12 +499,12 @@ internal fun PresetPillStrip(
           ) {
             PresetMiniBars(
               bandGainsDb = previewGains,
-              color = if (selected) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.65F),
+              color = if (highlighted) colors.primary else colors.onSurfaceVariant.copy(alpha = if (enabled) 0.65F else 0.3F),
             )
             Text(
               text = stringResource(preset.titleRes()),
               style = MaterialTheme.typography.labelLarge,
-              fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+              fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
             )
           }
         }
@@ -506,7 +513,7 @@ internal fun PresetPillStrip(
     Text(
       text = stringResource(selectedPreset.descriptionRes()),
       style = MaterialTheme.typography.bodySmall,
-      color = colors.onSurfaceVariant,
+      color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1F else 0.45F),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.padding(horizontal = 4.dp),
