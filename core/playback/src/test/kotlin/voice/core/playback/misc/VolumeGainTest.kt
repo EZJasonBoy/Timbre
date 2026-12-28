@@ -1,6 +1,7 @@
 package voice.core.playback.misc
 
 import io.mockk.mockk
+import voice.core.data.BookId
 import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.audio.AudioEffectPreset
 import kotlin.math.sqrt
@@ -220,6 +221,16 @@ class VolumeGainTest {
     assertEquals(2, dpAttempts)
     assertEquals(2, eqAttempts)
     assertEquals(2, leAttempts)
+  }
+
+  @Test
+  fun `book preference lookup isolates books and defaults missing ones`() {
+    val overrides = mapOf(
+      "book-a" to AudioEffectPreference(preset = AudioEffectPreset.NIGHT_SLEEP),
+    )
+    assertEquals(AudioEffectPreset.NIGHT_SLEEP, bookAudioEffectPreference(BookId("book-a"), overrides).preset)
+    assertEquals(AudioEffectPreset.ORIGINAL, bookAudioEffectPreference(BookId("book-b"), overrides).preset)
+    assertEquals(AudioEffectPreset.ORIGINAL, bookAudioEffectPreference(null, overrides).preset)
   }
 
   @Test

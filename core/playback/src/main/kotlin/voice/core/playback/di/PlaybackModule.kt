@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.datastore.core.DataStore
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.datasource.DataSource
@@ -28,16 +29,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import voice.core.cloudDrive.CloudDriveDataSourceFactory
-import voice.core.data.BookId
 import voice.core.data.audio.AudioEffectPreference
 import voice.core.data.store.BookAudioEffectPreferenceStore
-import voice.core.data.store.CurrentBookStore
 import voice.core.featureflag.FeatureFlag
 import voice.core.featureflag.Media3AudioOffloadFeatureFlagQualifier
 import voice.core.online.OnlineDataSourceFactory
@@ -45,6 +45,7 @@ import voice.core.online.OnlinePlaybackCatalog
 import voice.core.online.OnlineStreamAuthProvider
 import voice.core.online.OnlineUri
 import voice.core.playback.misc.VolumeGain
+import voice.core.playback.misc.bookAudioEffectPreference
 import voice.core.playback.notification.MainActivityIntentProvider
 import voice.core.playback.player.DurationInconsistenciesUpdater
 import voice.core.playback.player.OnlyAudioRenderersFactory
@@ -60,8 +61,10 @@ import voice.core.playback.session.OnlineHlsMediaSourceFactory
 import voice.core.playback.session.OnlineSourceLoadErrorHandlingPolicy
 import voice.core.playback.session.PlaybackService
 import voice.core.playback.session.RoutingDataSource
+import voice.core.playback.session.bookId
 import voice.core.playback.session.hlsDataSourceFactory
 import voice.core.playback.session.notificationButtonPreferences
+import voice.core.playback.session.toMediaIdOrNull
 import voice.core.webdav.WebDavDataSourceFactory
 
 @ContributesTo(PlaybackScope::class)
@@ -117,7 +120,6 @@ interface PlaybackModule {
     durationInconsistenciesUpdater: DurationInconsistenciesUpdater,
     playbackIoPriorityUpdater: PlaybackIoPriorityUpdater,
     @Media3AudioOffloadFeatureFlagQualifier media3AudioOffloadFeatureFlag: FeatureFlag<Boolean>,
-    @CurrentBookStore currentBookStoreId: DataStore<BookId?>,
     @BookAudioEffectPreferenceStore bookAudioEffectPreferenceStore: DataStore<Map<String, AudioEffectPreference>>,
     scope: CoroutineScope,
   ): Player {
@@ -154,11 +156,22 @@ interface PlaybackModule {
         player.onAudioSessionIdChanged {
           volumeGain.audioSessionId = it
         }
+        val playingBookId = MutableStateFlow(player.currentMediaItem?.mediaId?.toMediaIdOrNull()?.bookId)
+        player.addListener(
+          object : Player.Listener {
+            override fun onMediaItemTransition(
+              mediaItem: MediaItem?,
+              reason: Int,
+            ) {
+              playingBookId.value = mediaItem?.mediaId?.toMediaIdOrNull()?.bookId
+            }
+          },
+        )
         combine(
-          currentBookStoreId.data,
+          playingBookId,
           bookAudioEffectPreferenceStore.data,
         ) { bookId, bookPreferences ->
-          bookId?.let { bookPreferences[it.value] } ?: AudioEffectPreference.Default
+          bookAudioEffectPreference(bookId, bookPreferences)
         }
           .map { it.normalized() }
           .distinctUntilChanged()

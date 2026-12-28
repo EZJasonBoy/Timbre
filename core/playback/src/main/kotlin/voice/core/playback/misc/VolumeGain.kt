@@ -6,6 +6,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import voice.core.data.BookId
 import voice.core.data.audio.AudioEffectPreference
 import voice.core.logging.api.Logger
 import kotlin.properties.Delegates
@@ -33,6 +34,13 @@ internal interface AudioEffectBackendFactory {
 
 internal fun Decibel.clamped(): Decibel {
   return Decibel(value.takeIf { it.isFinite() }?.coerceIn(0F, VolumeGain.MAX_GAIN.value) ?: 0F)
+}
+
+internal fun bookAudioEffectPreference(
+  bookId: BookId?,
+  overrides: Map<String, AudioEffectPreference>,
+): AudioEffectPreference {
+  return bookId?.let { overrides[it.value] } ?: AudioEffectPreference.Default
 }
 
 class VolumeGainSetter internal constructor(private val backendFactory: AudioEffectBackendFactory) {
