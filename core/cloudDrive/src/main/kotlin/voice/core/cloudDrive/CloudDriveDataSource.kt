@@ -14,7 +14,11 @@ import okhttp3.Response
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
+import java.net.ProtocolException
+import java.security.cert.CertificateException
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 public class CloudDriveDataSourceException(
   message: String,
@@ -38,7 +42,8 @@ internal class CloudDriveDataSource(
   private val client = client.newBuilder()
     .followRedirects(false)
     .followSslRedirects(false)
-    .retryOnConnectionFailure(false)
+    // Shared @CloudDriveHttpClient pools connections across chapters; recover stale sockets on chapter switches.
+    .retryOnConnectionFailure(true)
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .build()
@@ -61,12 +66,12 @@ internal class CloudDriveDataSource(
         val stream = try {
           runBlocking { resolve(dataSpec.uri, refreshed) }
         } catch (error: Exception) {
+          if (error is InterruptedException) Thread.currentThread().interrupt()
           throw CloudDriveDataSourceException(
             "Cloud drive link could not be resolved; sign in or retry",
             retryable = when (error) {
               is CloudDriveRequestException -> error.retryable
-              is java.net.SocketException, is java.io.InterruptedIOException -> true
-              else -> false
+              else -> error.isTransient()
             },
           )
         }
@@ -86,9 +91,17 @@ internal class CloudDriveDataSource(
         }
         val activeCall = client.newCall(request.get().build())
         call = activeCall
-        val result = activeCall.execute()
+        val result = try {
+          activeCall.execute()
+        } catch (error: IOException) {
+          // Network exceptions can include signed URLs; expose only the class name.
+          throw CloudDriveDataSourceException(
+            "Cloud drive media could not be opened (${error.javaClass.simpleName})",
+            retryable = !error.isCertificateFailure(),
+          )
+        }
         response = result
-        if (result.code in setOf(401, 403) && !refreshed) {
+        if (result.code in EXPIRED_STATUS_CODES && !refreshed) {
           result.close()
           response = null
           refreshed = true
@@ -101,7 +114,7 @@ internal class CloudDriveDataSource(
           )
         }
         if (result.code == 206) {
-          val range = result.header("Content-Range")?.let { RANGE.matchEntire(it) }
+          val range = result.header("Content-Range")?.trim()?.let { RANGE.matchEntire(it) }
             ?: throw CloudDriveDataSourceException("Cloud drive returned an invalid byte range")
           val start = range.groupValues[1].toLongOrNull()
           val end = range.groupValues[2].toLongOrNull()
@@ -125,7 +138,10 @@ internal class CloudDriveDataSource(
       close()
       if (error is CloudDriveDataSourceException) throw error
       // Network exceptions can include signed URLs; do not expose them to the player log.
-      throw CloudDriveDataSourceException("Cloud drive media could not be opened", retryable = error.isTransient())
+      throw CloudDriveDataSourceException(
+        "Cloud drive media could not be opened (${error.javaClass.simpleName})",
+        retryable = error.isTransient(),
+      )
     }
   }
 
@@ -180,20 +196,34 @@ internal class CloudDriveDataSource(
   }
 
   private companion object {
-    val RANGE = Regex("bytes (\\d+)-(\\d+)/(?:\\d+|\\*)")
+    val RANGE = Regex("bytes (\\d+)-(\\d+)/(?:\\d+|\\*)", RegexOption.IGNORE_CASE)
+    val EXPIRED_STATUS_CODES = setOf(401, 403, 404, 410)
+
+    fun Throwable.isCertificateFailure(): Boolean = generateSequence(this) { it.cause }
+      .take(8)
+      .any { it is SSLPeerUnverifiedException || it is CertificateException }
 
     /**
-     * Only connection level failures are worth another attempt. Everything else
-     * - a malformed range, a rejected link, a bug - fails the same way on a
-     * retry, and marking it retryable made the player hammer a dead request.
+     * Only connection/transport level failures are worth another attempt.
+     * Certificate verification errors, malformed ranges, rejected links, or
+     * bugs fail the same way on a retry.
      */
-    fun Throwable.isTransient(): Boolean = when (this) {
-      is java.net.SocketException,
-      is java.net.UnknownHostException,
-      is java.io.InterruptedIOException,
-      is java.io.EOFException,
-      -> true
-      else -> false
+    fun Throwable.isTransient(): Boolean {
+      if (isCertificateFailure()) return false
+      return generateSequence(this) { it.cause }
+        .take(8)
+        .any { cause ->
+          when (cause) {
+            is java.net.SocketException,
+            is java.net.UnknownHostException,
+            is java.io.InterruptedIOException,
+            is EOFException,
+            is ProtocolException,
+            is SSLException,
+            -> true
+            else -> false
+          }
+        }
     }
   }
 }

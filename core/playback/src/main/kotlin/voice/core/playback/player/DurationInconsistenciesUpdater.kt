@@ -1,6 +1,7 @@
 package voice.core.playback.player
 
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import dev.zacsweers.metro.Inject
@@ -37,6 +38,15 @@ class DurationInconsistenciesUpdater(
 
   override fun onPlaybackStateChanged(playbackState: Int) {
     if (playbackState != Player.STATE_READY) return
+    healCurrentChapter()
+  }
+
+  override fun onMediaItemTransition(
+    mediaItem: MediaItem?,
+    reason: Int,
+  ) {
+    // Gapless chapter transitions keep STATE_READY and receive the next item's
+    // SOURCE_UPDATE while the previous item is still active.
     healCurrentChapter()
   }
 

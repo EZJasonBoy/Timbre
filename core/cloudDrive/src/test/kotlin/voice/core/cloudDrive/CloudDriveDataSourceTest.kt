@@ -5,10 +5,17 @@ import androidx.media3.datasource.DataSpec
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
+import okhttp3.OkHttpClient
+import okhttp3.internal.http2.ConnectionShutdownException
 import org.junit.After
 import org.junit.Before
 import org.junit.runner.RunWith
 import java.io.IOException
+import java.net.ProtocolException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -119,6 +126,88 @@ class CloudDriveDataSourceTest {
     val source = CloudDriveDataSource { _, _ -> CloudDriveStream(server.url("/audio").toString()) }
     assertFailsWith<IOException> {
       source.open(DataSpec.Builder().setUri(uri).setPosition(5).build())
+    }
+  }
+
+  @Test fun openTransportFailuresAreRetryableAndCertificateFailuresAreNot() {
+    val failures = listOf(
+      SSLException("secret") to true,
+      ProtocolException("secret") to true,
+      ConnectionShutdownException() to true,
+      IOException("secret") to true,
+      SSLPeerUnverifiedException("secret") to false,
+      SSLException("secret", CertificateException("secret")) to false,
+    )
+    for ((failure, expectedRetryable) in failures) {
+      val failingClient = OkHttpClient.Builder()
+        .addInterceptor { throw failure }
+        .build()
+      try {
+        val source = CloudDriveDataSource(failingClient) { _, _ ->
+          CloudDriveStream("https://cdn.example/audio.mp3?token=secret")
+        }
+        val error = assertFailsWith<CloudDriveDataSourceException> { source.open(DataSpec(uri)) }
+        assertEquals(expectedRetryable, error.retryable, "Expected retryable=$expectedRetryable for ${failure.javaClass.simpleName}")
+        assertFalse(error.toString().contains("secret"))
+        assertEquals(null, error.cause)
+      } finally {
+        failingClient.connectionPool.evictAll()
+        failingClient.dispatcher.executorService.shutdown()
+      }
+    }
+  }
+
+  @Test fun stalePooledConnectionRecoversOnNextChapterOpen() {
+    val sharedClient = OkHttpClient()
+    val firstSource = CloudDriveDataSource(sharedClient) { _, _ ->
+      CloudDriveStream(server.url("/chapter1.mp3").toString())
+    }
+    val secondSource = CloudDriveDataSource(sharedClient) { _, _ ->
+      CloudDriveStream(server.url("/chapter2.mp3").toString())
+    }
+    try {
+      server.enqueue(MockResponse.Builder().body("first").build())
+      assertEquals(5L, firstSource.open(DataSpec(uri)))
+      val firstBytes = ByteArray(5)
+      assertEquals(5, firstSource.read(firstBytes, 0, firstBytes.size))
+      assertEquals("first", firstBytes.decodeToString())
+      firstSource.close()
+
+      server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())
+      server.enqueue(MockResponse.Builder().body("second").build())
+      assertEquals(6L, secondSource.open(DataSpec(uri)))
+      val secondBytes = ByteArray(6)
+      assertEquals(6, secondSource.read(secondBytes, 0, secondBytes.size))
+      assertEquals("second", secondBytes.decodeToString())
+      assertEquals(3, server.requestCount)
+      secondSource.close()
+    } finally {
+      secondSource.close()
+      sharedClient.connectionPool.evictAll()
+      sharedClient.dispatcher.executorService.shutdown()
+    }
+  }
+
+  @Test fun expiredGoneLinkAndLowercaseRangeRefreshOnce() {
+    server.enqueue(MockResponse.Builder().code(410).build())
+    server.enqueue(
+      MockResponse.Builder()
+        .code(206)
+        .setHeader("Content-Range", " bytes 5-6/10 ")
+        .body("ok")
+        .build(),
+    )
+    val resolutions = mutableListOf<Boolean>()
+    val source = CloudDriveDataSource { _, refresh ->
+      resolutions += refresh
+      CloudDriveStream(server.url(if (refresh) "/fresh" else "/expired").toString())
+    }
+    try {
+      assertEquals(2L, source.open(DataSpec.Builder().setUri(uri).setPosition(5).build()))
+      assertEquals(listOf(false, true), resolutions)
+      assertEquals(2, server.requestCount)
+    } finally {
+      source.close()
     }
   }
 }

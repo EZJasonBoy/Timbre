@@ -167,4 +167,16 @@ class DurationInconsistenciesUpdaterTest {
       val _ = chapterRepo.updateDurationIfPresent(chapterId, 0L, 137_200L)
     }
   }
+
+  @Test
+  fun `a media item transition heals an unknown chapter duration`() {
+    every { player.duration } returns 544_200L
+
+    updater.onMediaItemTransition(mediaItem(playbackMediaId = true), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+    idle()
+
+    coVerify {
+      val _ = chapterRepo.updateDurationIfPresent(chapterId, 0L, 544_200L)
+    }
+  }
 }
